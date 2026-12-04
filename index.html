@@ -56,24 +56,6 @@
             box-shadow: 4px 4px 0px #0f172a;
         }
 
-        /* Animació d'aparició de cada vinyeta del Dr. Slump */
-        @keyframes panelPopIn {
-            0% { opacity: 0; transform: translateY(22px) scale(0.94); }
-            100% { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .comic-panel-enter {
-            animation: panelPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-
-        @keyframes slumpWalkAdvance {
-            0% { transform: translateX(-28px) rotate(-6deg); opacity: 0; }
-            60% { transform: translateX(4px) rotate(3deg); opacity: 1; }
-            100% { transform: translateX(0px) rotate(0deg); opacity: 1; }
-        }
-        .slump-advance {
-            animation: slumpWalkAdvance 0.55s ease-out forwards;
-        }
-
         .comic-btn {
             border: 3px solid #0f172a;
             box-shadow: 5px 5px 0px #0f172a;
@@ -81,8 +63,39 @@
         }
         .comic-btn:hover {
             transform: translate(-1px, -1px);
-            color: #0f172a;
-            transform: rotate(-1.5deg);
+            box-shadow: 6px 6px 0px #0f172a;
+        }
+        .comic-btn:active {
+            transform: translate(4px, 4px);
+            box-shadow: 1px 1px 0px #0f172a;
+        }
+
+        /* Bocadillo de còmic normal amb cua cap a l'esquerra */
+        .speech-bubble {
+            position: relative;
+            background: #ffffff;
+            border: 3px solid #0f172a;
+            box-shadow: 4px 4px 0px #0f172a;
+        }
+        .speech-bubble::before {
+            content: '';
+            position: absolute;
+            left: -14px;
+            top: 50%;
+            transform: translateY(-50%);
+            border-width: 10px 14px 10px 0;
+            border-style: solid;
+            border-color: transparent #0f172a transparent transparent;
+        }
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            left: -9px;
+            top: 50%;
+            transform: translateY(-50%);
+            border-width: 7px 11px 7px 0;
+            border-style: solid;
+            border-color: transparent #ffffff transparent transparent;
         }
 
         /* ==========================================
@@ -99,30 +112,20 @@
             background-image: radial-gradient(#0f172a 1.5px, transparent 1.5px);
             background-size: 12px 12px;
         }
-        .manga-bubble {
-            position: relative;
-            background: #ffffff;
-            border: 3px solid #0f172a;
-            border-radius: 50%;
-            box-shadow: 4px 4px 0px #0f172a;
-            padding: 1.1rem 1.4rem;
-            text-align: center;
-        }
         .manga-bubble-rect {
             position: relative;
             background: #ffffff;
             border: 3px solid #0f172a;
-            border-radius: 1.5rem;
             box-shadow: 4px 4px 0px #0f172a;
-            padding: 0.95rem 1.2rem;
+            padding: 0.9rem 1.1rem;
             text-align: center;
         }
-        /* Cua del bocata apuntant cap avall a l'esquerra (cap al personatge) */
+        /* Cua del bocata apuntant cap avall a l'esquerra */
         .bubble-tail-bl::before {
             content: '';
             position: absolute;
             bottom: -16px;
-            left: 28%;
+            left: 25%;
             border-width: 16px 14px 0 0;
             border-style: solid;
             border-color: #0f172a transparent transparent transparent;
@@ -131,17 +134,17 @@
             content: '';
             position: absolute;
             bottom: -10px;
-            left: calc(28% + 2px);
+            left: calc(25% + 2px);
             border-width: 11px 10px 0 0;
             border-style: solid;
             border-color: #ffffff transparent transparent transparent;
         }
-        /* Cua del bocata apuntant cap avall a la dreta (cap a la màquina) */
+        /* Cua del bocata apuntant cap avall a la dreta */
         .bubble-tail-br::before {
             content: '';
             position: absolute;
             bottom: -16px;
-            right: 28%;
+            right: 25%;
             border-width: 16px 0 0 14px;
             border-style: solid;
             border-color: #0f172a transparent transparent transparent;
@@ -150,11 +153,15 @@
             content: '';
             position: absolute;
             bottom: -10px;
-            right: calc(28% + 2px);
+            right: calc(25% + 2px);
             border-width: 11px 0 0 10px;
             border-style: solid;
             border-color: #ffffff transparent transparent transparent;
         }
+
+        /* ==========================================
+           ANIMACIONS DELS PERSONATGES I FITXES
+           ========================================== */
         @keyframes panelPopIn {
             0% { opacity: 0; transform: scale(0.92) translateY(14px); }
             100% { opacity: 1; transform: scale(1) translateY(0); }
@@ -162,6 +169,35 @@
         .manga-panel-enter {
             animation: panelPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
+
+        @keyframes comicBounceIdle {
+            0%, 100% { transform: translateY(0px) rotate(-1deg); }
+            50% { transform: translateY(-7px) rotate(2deg); }
+        }
+        .arale-idle {
+            animation: comicBounceIdle 2.2s ease-in-out infinite;
+        }
+
+        @keyframes comicActionJump {
+            0%, 100% { transform: scale(1) translateY(0) rotate(0deg); }
+            30% { transform: scale(1.15) translateY(-18px) rotate(-8deg); }
+            65% { transform: scale(1.15) translateY(-18px) rotate(8deg); }
+        }
+        .arale-action {
+            animation: comicActionJump 0.65s ease-in-out;
+        }
+
+        @keyframes comicShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px) rotate(-2deg); }
+            40% { transform: translateX(8px) rotate(2deg); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .comic-shake {
+            animation: comicShake 0.4s ease-in-out;
+        }
+
         @keyframes machineVibrate {
             0%, 100% { transform: translate(0, 0) rotate(0deg); }
             25% { transform: translate(-2px, -2px) rotate(-1deg); }
@@ -171,23 +207,45 @@
         .machine-active {
             animation: machineVibrate 0.35s ease-in-out infinite;
         }
+
+        /* Fitxes arrossegables */
+        .draggable-item {
+            touch-action: none;
+            cursor: grab;
+            border: 3px solid #0f172a;
+            box-shadow: 4px 4px 0px #0f172a;
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+        .draggable-item:active, .draggable-item.dragging {
+            cursor: grabbing;
+            transform: scale(1.1) rotate(-3deg);
+            z-index: 50;
+            box-shadow: 8px 8px 0px #0f172a;
+        }
+
+        .drop-zone {
+            border: 3px dashed #0f172a;
+            transition: all 0.2s ease;
+        }
+        .drop-zone.drag-over {
+            background-color: #fef08a;
+            transform: scale(1.02);
+            border-style: solid;
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between p-4 sm:p-6 text-slate-900">
 
-    <!-- FONS DE PÀGINA DE CÒMIC MANGA (VINYETES INCLINADES I LÍNIES CINÈTIQUES) -->
-    <!-- Quan pugis 'images.jpeg' a GitHub al costat de l'HTML, es veurà la teva imatge directament; aquest SVG replica exactament el mateix disseny si no troba l'arxiu -->
+    <!-- FONS DE PÀGINA DE CÒMIC MANGA -->
     <div class="manga-page-bg" aria-hidden="true">
         <svg id="manga-bg-fallback" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice">
             <defs>
-                <!-- Trama de punts manga -->
                 <pattern id="mangaDotsSmall" width="16" height="16" patternUnits="userSpaceOnUse">
                     <circle cx="4" cy="4" r="1.8" fill="#0f172a" fill-opacity="0.35"/>
                 </pattern>
                 <pattern id="mangaDotsLarge" width="20" height="20" patternUnits="userSpaceOnUse">
                     <circle cx="6" cy="6" r="2.8" fill="#0f172a" fill-opacity="0.5"/>
                 </pattern>
-                <!-- Línies cinètiques radials (Focus lines) -->
                 <clipPath id="centerPanelClip">
                     <polygon points="-50,360 1050,150 1050,620 -50,740"/>
                 </clipPath>
@@ -196,19 +254,11 @@
                 </clipPath>
             </defs>
 
-            <!-- Base blanca del paper manga -->
             <rect width="1000" height="1000" fill="#ffffff"/>
-
-            <!-- Vinyeta superior esquerra (trama de punts) -->
             <polygon points="-20,-20 35,-20 115,330 -20,355" fill="url(#mangaDotsLarge)" stroke="#0f172a" stroke-width="8"/>
-
-            <!-- Vinyeta superior central (trama suau) -->
             <polygon points="52,-20 790,-20 845,180 135,325" fill="url(#mangaDotsSmall)" stroke="#0f172a" stroke-width="8"/>
-
-            <!-- Vinyeta superior dreta -->
             <polygon points="810,-20 1020,-20 1020,145 865,175" fill="url(#mangaDotsSmall)" stroke="#0f172a" stroke-width="8"/>
 
-            <!-- Vinyeta central d'acció amb línies cinètiques radials -->
             <g clip-path="url(#centerPanelClip)">
                 <rect x="-50" y="140" width="1100" height="620" fill="#ffffff"/>
                 <g stroke="#0f172a" stroke-linecap="round">
@@ -249,19 +299,12 @@
                     <line x1="500" y1="450" x2="750" y2="780" stroke-width="12"/>
                     <line x1="500" y1="450" x2="890" y2="780" stroke-width="9"/>
                 </g>
-                <!-- Centre blanc difuminat perquè les vinyetes del joc destaquin netes -->
                 <ellipse cx="500" cy="445" rx="340" ry="175" fill="#ffffff"/>
             </g>
-            <!-- Marc gruixut de la vinyeta central -->
             <polygon points="-50,360 1050,150 1050,620 -50,740" fill="none" stroke="#0f172a" stroke-width="9"/>
-
-            <!-- Vinyeta inferior esquerra -->
             <polygon points="-20,755 55,748 135,1020 -20,1020" fill="#ffffff" stroke="#0f172a" stroke-width="8"/>
-
-            <!-- Vinyeta inferior central (trama de punts) -->
             <polygon points="75,746 710,665 810,1020 155,1020" fill="url(#mangaDotsLarge)" stroke="#0f172a" stroke-width="8"/>
 
-            <!-- Vinyeta inferior dreta amb línies cinètiques -->
             <g clip-path="url(#bottomRightClip)">
                 <rect x="720" y="620" width="340" height="440" fill="#ffffff"/>
                 <g stroke="#0f172a" stroke-width="6">
@@ -311,7 +354,6 @@
         <!-- ========================================== -->
         <section id="screen-welcome" class="comic-box p-6 sm:p-9 max-w-md w-full text-center relative">
             
-            <!-- Etiqueta superior d'edició de còmic -->
             <div class="flex items-center justify-between border-b-4 border-slate-900 pb-2 mb-5">
                 <span class="bg-pink-500 text-white font-comic-title text-sm px-2.5 py-0.5 border-2 border-slate-900 -rotate-2">
                     VOL. 1
@@ -321,10 +363,8 @@
                 </span>
             </div>
 
-            <!-- Avatar de perfil de l'Ona (Arale amb gorra rosa) -->
             <div class="mb-5 flex justify-center relative">
                 <div class="w-40 h-40 rounded-full bg-slate-900 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] flex items-center justify-center overflow-hidden arale-idle">
-                    <!-- Carrega el teu fitxer 'avatar.png' quan el pugis a GitHub -->
                     <img 
                         id="arale-profile-img" 
                         src="avatar.png" 
@@ -332,48 +372,31 @@
                         class="w-full h-full object-cover scale-105"
                         onerror="this.style.display='none'; document.getElementById('arale-custom-svg').classList.remove('hidden');"
                     >
-                    <!-- Respatller vectorial amb el mateix estil i fons fosc de la teva imatge -->
                     <svg id="arale-custom-svg" class="hidden w-full h-full" viewBox="0 0 200 200" fill="none">
                         <circle cx="100" cy="100" r="100" fill="#090D16"/>
-                        <!-- Cabell lila fosc -->
                         <path d="M32 115C32 62 58 35 100 35C142 35 168 62 168 115C168 152 158 175 142 182L134 135H66L58 182C42 175 32 152 32 115Z" fill="#6B21A8"/>
-                        <!-- Aleta blanca esquerra -->
                         <path d="M40 72C26 52 15 40 12 43C9 46 16 68 18 76C12 78 12 86 18 89C14 94 18 102 26 101L42 94L40 72Z" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/>
-                        <!-- Aleta blanca dreta -->
                         <path d="M160 72C174 52 185 40 188 43C191 46 184 68 182 76C188 78 188 86 182 89C186 94 182 102 174 101L158 94L160 72Z" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/>
-                        <!-- Gorra rosa -->
                         <path d="M42 78C42 38 66 20 100 20C134 20 158 38 158 78H42Z" fill="#F472B6"/>
-                        <!-- Ombra dreta gorra -->
                         <path d="M100 20C134 20 158 38 158 78H100V20Z" fill="#EC4899"/>
-                        <!-- Panell frontal negre de la gorra -->
                         <rect x="52" y="34" width="96" height="36" rx="12" fill="#1E293B" stroke="#FFFFFF" stroke-width="3"/>
-                        <!-- Text ARALE groc -->
                         <text x="100" y="61" text-anchor="middle" fill="#FACC15" font-family="Bangers, sans-serif" font-size="30" letter-spacing="2">ARALE</text>
-                        <!-- Visera vermella i blanca -->
                         <path d="M38 78C65 86 135 86 162 78L166 86C135 95 65 95 34 86L38 78Z" fill="#EF4444"/>
                         <path d="M34 86C65 95 135 95 166 86L168 92C135 101 65 101 32 92L34 86Z" fill="#FFFFFF"/>
-                        <!-- Orelles -->
                         <circle cx="44" cy="126" r="13" fill="#FDBA74"/>
                         <circle cx="156" cy="126" r="13" fill="#FB923C"/>
-                        <!-- Cara -->
                         <path d="M48 92H152V132C152 162 130 182 100 182C70 182 48 162 48 132V92Z" fill="#FED7AA"/>
                         <path d="M100 92H152V132C152 162 130 182 100 182V92Z" fill="#FDBA74"/>
-                        <!-- Serrell lila -->
                         <path d="M48 90C58 95 68 95 76 88C84 95 94 95 100 88C106 95 116 95 124 88C132 95 142 95 152 90V106C142 104 134 108 126 112C118 106 108 108 100 112C92 108 82 106 74 112C66 108 58 104 48 106V90Z" fill="#6B21A8"/>
-                        <!-- Ulleres negres gruixudes -->
                         <rect x="46" y="106" width="46" height="36" rx="12" fill="none" stroke="#1E293B" stroke-width="7"/>
                         <rect x="108" y="106" width="46" height="36" rx="12" fill="none" stroke="#1E293B" stroke-width="7"/>
                         <path d="M92 120H108" stroke="#1E293B" stroke-width="7"/>
-                        <!-- Ulls tancats feliços -->
                         <path d="M58 126C62 116 76 116 80 126" stroke="#1E293B" stroke-width="4" stroke-linecap="round"/>
                         <path d="M120 126C124 116 138 116 142 126" stroke="#1E293B" stroke-width="4" stroke-linecap="round"/>
-                        <!-- Nas -->
                         <path d="M96 140C98 136 102 136 104 140" stroke="#9A3412" stroke-width="3" stroke-linecap="round"/>
-                        <!-- Boca gran somrient -->
                         <path d="M64 148C85 154 115 154 136 148C134 172 118 180 100 180C82 180 66 172 64 148Z" fill="#7F1D1D"/>
                         <path d="M66 149C86 154 114 154 134 149L132 157C114 161 86 161 68 157L66 149Z" fill="#FFFFFF"/>
                         <path d="M78 172C86 166 114 166 122 172C115 178 108 180 100 180C92 180 85 178 78 172Z" fill="#F87171"/>
-                        <!-- Samarreta i tirants blaus -->
                         <path d="M56 178L144 178L154 200H46L56 178Z" fill="#EF4444"/>
                         <rect x="72" y="176" width="14" height="24" fill="#3B82F6"/>
                         <rect x="114" y="176" width="14" height="24" fill="#3B82F6"/>
@@ -382,7 +405,6 @@
                     </svg>
                 </div>
 
-                <!-- Onomatopeia de còmic sense emojis -->
                 <span class="absolute -top-2 right-3 bg-yellow-300 text-slate-900 font-comic-title text-xl px-3 py-0.5 border-3 border-slate-900 shadow-[3px_3px_0px_#0f172a] rotate-12">
                     N'CHA!
                 </span>
@@ -396,32 +418,27 @@
                 Preparada per entrar a la Vila del Pingüí i superar els reptes matemàtics?
             </p>
 
-            <!-- Quadre d'estat del progrés (només es mostra si l'Ona ja ha entrat abans) -->
             <div id="saved-progress-badge" class="hidden mb-6 p-3.5 bg-yellow-200 border-3 border-slate-900 shadow-[4px_4px_0px_#0f172a] text-slate-900 font-comic-title text-xl flex items-center justify-center gap-4">
                 <span>CAPÍTOL ACTUAL: <span id="display-level" class="text-pink-600">1</span></span>
                 <span>|</span>
                 <span>Caques: <span id="display-stars" class="text-amber-600">0</span></span>
             </div>
 
-            <!-- Indicador discret de sincronització amb el núvol -->
             <div id="sync-status-badge" class="mb-4 text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center justify-center gap-1.5">
                 <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 border border-slate-900 inline-block"></span>
                 <span id="sync-text">Comprovant partida guardada...</span>
             </div>
 
-            <!-- Botó principal d'acció -->
             <button id="btn-main-action" type="button" class="comic-btn w-full py-4 px-6 bg-pink-500 hover:bg-pink-400 text-white font-comic-title text-2xl tracking-wider cursor-pointer">
                 COMENÇAR L'AVENTURA!
             </button>
 
-            <!-- Opció secundària discreta per reiniciar -->
             <div class="mt-5">
                 <button id="btn-reset-progress" type="button" class="hidden text-xs font-bold text-slate-500 hover:text-rose-600 underline uppercase tracking-wider cursor-pointer">
                     Reiniciar aventura
                 </button>
             </div>
 
-            <!-- Confirmació estil còmic -->
             <div id="reset-confirm-box" class="hidden mt-4 p-3.5 bg-rose-100 border-3 border-slate-900 text-xs">
                 <p class="font-bold text-slate-900 mb-2.5 text-sm">Ona, segur que vols esborrar el progrés i tornar al Capítol 1?</p>
                 <div class="flex justify-center gap-3">
@@ -436,7 +453,6 @@
         <!-- ========================================== -->
         <section id="screen-story" class="hidden max-w-2xl w-full comic-box p-4 sm:p-6 bg-slate-100">
             
-            <!-- Capçalera de pàgina de còmic -->
             <div class="flex items-center justify-between border-b-4 border-slate-900 pb-2 mb-4 bg-white px-3 py-1.5 border-2">
                 <span class="bg-amber-300 text-slate-900 font-comic-title text-base px-2.5 py-0.5 border-2 border-slate-900 -rotate-1">
                     PRÒLEG · LABORATORI NORIMAKI
@@ -446,17 +462,15 @@
                 </span>
             </div>
 
-            <!-- Graella de vinyetes manga -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
                 
-                <!-- VINYETA 1 (Superior completa): El Dr. Slump ben gran a l'esquerra i bocata a la dreta -->
-                <div id="manga-panel-1" class="manga-panel sm:col-span-2 bg-amber-50 p-4 sm:p-5 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-4 min-h-[270px] manga-panel-enter">
+                <!-- VINYETA 1 -->
+                <div id="manga-panel-1" class="manga-panel sm:col-span-2 bg-amber-50 p-4 sm:p-5 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-4 min-h-[260px] manga-panel-enter">
                     <span class="absolute top-2 left-2 bg-slate-900 text-white font-comic-title text-xs px-2 py-0.5 z-20">1</span>
                     <span class="absolute top-2 right-3 font-comic-title text-2xl text-pink-600 rotate-6 drop-shadow-[2px_2px_0px_#0f172a] z-20">
                         ATENCIÓ, ONA!
                     </span>
 
-                    <!-- Personatge Dr. Slump ben gran -->
                     <div class="order-2 sm:order-1 w-44 h-44 sm:w-52 sm:h-52 shrink-0 flex items-end justify-center -mb-5 arale-idle">
                         <img src="drslump1.png" alt="Dr. Slump" class="w-full h-full object-contain object-bottom" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
                         <svg class="hidden w-full h-full" viewBox="0 0 120 120" fill="none">
@@ -470,7 +484,6 @@
                         </svg>
                     </div>
 
-                    <!-- Bocata de diàleg estil manga -->
                     <div class="order-1 sm:order-2 manga-bubble-rect bubble-tail-bl flex-1 mt-6 sm:my-auto z-10">
                         <p class="text-slate-900 font-bold text-base sm:text-xl leading-snug">
                             "Ona! L'Arale necessita la teva ajuda per superar una sèrie de proves!"
@@ -478,8 +491,8 @@
                     </div>
                 </div>
 
-                <!-- VINYETA 2 (Inferior esquerra): Les peces del nou manga -->
-                <div id="manga-panel-2" class="hidden manga-panel manga-screentone-bg p-4 flex flex-col justify-between min-h-[300px]">
+                <!-- VINYETA 2 -->
+                <div id="manga-panel-2" class="hidden manga-panel manga-screentone-bg p-4 flex flex-col justify-between min-h-[290px]">
                     <span class="absolute top-2 left-2 bg-slate-900 text-white font-comic-title text-xs px-2 py-0.5 z-20">2</span>
                     
                     <div class="manga-bubble-rect bubble-tail-bl mt-5 mb-2 z-10">
@@ -501,7 +514,6 @@
                                 <polygon points="56,100 64,100 66,120 54,120" fill="#DC2626" stroke="#0F172A" stroke-width="2.5"/>
                             </svg>
                         </div>
-                        <!-- Fragment de pàgina del manga flotant -->
                         <div class="bg-yellow-300 border-3 border-slate-900 shadow-[3px_3px_0px_#0f172a] px-2.5 py-2 mb-6 rotate-6 text-center shrink-0">
                             <span class="block font-comic-title text-xs text-slate-900">PEÇA MANGA</span>
                             <span class="block font-comic-title text-lg text-pink-600">CAP. 1</span>
@@ -509,8 +521,8 @@
                     </div>
                 </div>
 
-                <!-- VINYETA 3 (Inferior dreta): La màquina especial del Dr. Slump -->
-                <div id="manga-panel-3" class="hidden manga-panel bg-sky-100 p-4 flex flex-col justify-between min-h-[300px]">
+                <!-- VINYETA 3 -->
+                <div id="manga-panel-3" class="hidden manga-panel bg-sky-100 p-4 flex flex-col justify-between min-h-[290px]">
                     <span class="absolute top-2 left-2 bg-slate-900 text-white font-comic-title text-xs px-2 py-0.5 z-20">3</span>
                     <span class="absolute top-2 right-2 font-comic-title text-base text-rose-600 -rotate-6 z-20">
                         BZZZ-KLIN!
@@ -522,7 +534,6 @@
                         </p>
                     </div>
 
-                    <!-- Imatge de la màquina futurista ben gran -->
                     <div class="flex items-end justify-center -mb-2">
                         <div class="w-44 h-44 sm:w-48 sm:h-48 flex items-center justify-center machine-active">
                             <img src="machine.png" alt="Màquina especial del Dr. Slump" class="w-full h-full object-contain" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
@@ -545,7 +556,6 @@
 
             </div>
 
-            <!-- Botó per passar a la següent vinyeta o començar el Capítol 1 -->
             <button id="btn-story-next" type="button" class="comic-btn w-full py-3.5 px-6 bg-amber-300 hover:bg-amber-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
                 SEGÜENT VINYETA &gt;&gt;
             </button>
@@ -556,7 +566,6 @@
         <!-- ========================================== -->
         <section id="screen-game" class="hidden max-w-2xl w-full comic-box p-5 sm:p-8">
             
-            <!-- Capçalera de vinyeta amb el personatge de l'Ona i bocadillo de diàleg -->
             <div class="flex items-center gap-4 sm:gap-5 mb-6">
                 <div id="game-character" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-sky-200 border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] flex items-center justify-center shrink-0 overflow-hidden arale-idle">
                     <img 
@@ -571,7 +580,6 @@
                     </svg>
                 </div>
 
-                <!-- Bocadillo de diàleg de còmic -->
                 <div class="speech-bubble flex-1 p-3.5 sm:p-4">
                     <span class="block font-comic-title text-sm text-pink-600 tracking-wider mb-0.5">
                         MISSIÓ PER A L'ONA:
@@ -582,7 +590,6 @@
                 </div>
             </div>
 
-            <!-- Vinyetes de destinació (Drop Zones) -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
                 <div id="zone-multiple-5" data-accept="multiple5" class="drop-zone min-h-[145px] p-4 bg-emerald-50 flex flex-col items-center justify-between">
                     <span class="font-comic-title text-xl text-slate-900 bg-emerald-300 border-2 border-slate-900 px-4 py-0.5 tracking-wide">
@@ -601,7 +608,6 @@
                 </div>
             </div>
 
-            <!-- Safata de fitxes arrossegables -->
             <div class="bg-slate-100 p-4 border-3 border-slate-900 mb-6">
                 <p class="font-comic-title text-sm text-slate-600 tracking-wider text-center mb-3">
                     FITXES DISPONIBLES (ARROSSEGA AMB EL DIT O EL RATOLÍ)
@@ -609,7 +615,6 @@
                 <div id="cards-pool" class="flex flex-wrap justify-center gap-3.5 min-h-[56px]"></div>
             </div>
 
-            <!-- Botons d'acció -->
             <div class="flex flex-col sm:flex-row gap-3">
                 <button id="btn-check-drag" type="button" class="comic-btn flex-1 py-3.5 px-6 bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
                     COMPROVAR RESULTAT!
@@ -632,7 +637,7 @@
         // ==========================================
         const SUPABASE_URL = "https://plgdcuwkhvtsawnudcdp.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsZ2RjdXdraHZ0c2F3bnVkY2RwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMjcxNjMsImV4cCI6MjExMTkwMzE2M30.l8hLvu1Vx8ltpY6DpwKRu_OkvZSoIDADRSTzqW2DKwQ";
-        const SUPABASE_TABLE = "manga_aventura"; // Taula exclusiva creada a Supabase
+        const SUPABASE_TABLE = "manga_aventura";
         const PROGRESS_KEY = 'ona_manga_progres_v1';
 
         let userProgress = {
@@ -650,7 +655,6 @@
                 (status === 'ok' ? 'bg-emerald-400' : (status === 'loading' ? 'bg-amber-400 animate-ping' : 'bg-slate-400'));
         }
 
-        // Llegeix l'últim estat guardat de l'Ona des de la taula 'manga_aventura'
         async function fetchProgressFromSupabase() {
             try {
                 const url = `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?select=*&order=id.desc&limit=1`;
@@ -676,7 +680,6 @@
             }
         }
 
-        // Guarda cada avanç de l'Ona a la taula 'manga_aventura'
         async function saveProgressToSupabase(actionLabel = 'PROGRES') {
             try {
                 localStorage.setItem(PROGRESS_KEY, JSON.stringify(userProgress));
@@ -709,7 +712,6 @@
             }
         }
 
-        // Esborra els registres de la taula 'manga_aventura' si prem "Reiniciar còmic"
         async function resetProgressInSupabase() {
             localStorage.removeItem(PROGRESS_KEY);
             userProgress = { hasStarted: false, currentLevel: 1, stars: 0 };
@@ -732,7 +734,6 @@
         async function loadProgress() {
             updateSyncBadge('loading', 'Buscant partida de l\'Ona...');
             
-            // 1. Càrrega ràpida des de la memòria del navegador
             try {
                 const saved = localStorage.getItem(PROGRESS_KEY);
                 if (saved) {
@@ -741,7 +742,6 @@
                 }
             } catch (e) {}
 
-            // 2. Comprovació real a Supabase (preval si hi ha dades al núvol o si ha canviat de dispositiu)
             const cloudData = await fetchProgressFromSupabase();
             if (cloudData) {
                 if (!userProgress.hasStarted || cloudData.currentLevel >= userProgress.currentLevel) {
@@ -766,7 +766,6 @@
             const btnReset = document.getElementById('btn-reset-progress');
 
             if (userProgress.hasStarted) {
-                // L'ONA JA HA ENTRAT ABANS -> OPCIÓ DE CONTINUAR
                 title.textContent = "HOLA DE NOU, ONA!";
                 subtitle.textContent = "La teva aventura continua exactament on la vas deixar!";
                 
@@ -779,7 +778,6 @@
                 
                 btnReset.classList.remove('hidden');
             } else {
-                // PRIMERA VEGADA DE L'ONA -> OPCIÓ DE COMENÇAR
                 title.textContent = "BENVINGUDA, ONA!";
                 subtitle.textContent = "Preparada per superar l'aventura i aconseguir un nou manga?";
                 badge.classList.add('hidden');
