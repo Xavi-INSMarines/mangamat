@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>El Còmic Matemàtic de l'Ona · Dr. Slump</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tipografies estil còmic i manga: Bangers (títols/onomatopeies) i Comic Neue (diàlegs) -->
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Comic Neue', cursive, sans-serif;
+            background-color: #f8fafc;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-x: hidden;
+        }
+        .font-comic-title {
+            font-family: 'Bangers', cursive;
+            letter-spacing: 0.05em;
+        }
+
+        /* ==========================================
+           FONS DE PÀGINA DE MANGA AMB VINYETES I TRAMA
+           ========================================== */
+        .manga-page-bg {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background-color: #ffffff;
+            background-image: url('images.jpeg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .manga-page-bg svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* ==========================================
+           ESTILS DE VINYETA I BOCADILLO DE CÒMIC
+           ========================================== */
+        .comic-box {
+            border: 4px solid #0f172a;
+            box-shadow: 8px 8px 0px #0f172a;
+            background-color: #ffffff;
+        }
+
+        .comic-box-sm {
+            border: 3px solid #0f172a;
+            box-shadow: 4px 4px 0px #0f172a;
+        }
+
+        .comic-btn {
+            border: 3px solid #0f172a;
+            box-shadow: 5px 5px 0px #0f172a;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .comic-btn:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 6px 6px 0px #0f172a;
+        }
+        .comic-btn:active {
+            transform: translate(4px, 4px);
+            box-shadow: 1px 1px 0px #0f172a;
+        }
+
+        /* Bocadillo de còmic amb cua cap a l'esquerra */
+        .speech-bubble {
+            position: relative;
+            background: #ffffff;
+            border: 3px solid #0f172a;
+            box-shadow: 4px 4px 0px #0f172a;
+        }
+        .speech-bubble::before {
+            content: '';
+            position: absolute;
+            left: -14px;
+            top: 50%;
+            transform: translateY(-50%);
+            border-width: 10px 14px 10px 0;
+            border-style: solid;
+            border-color: transparent #0f172a transparent transparent;
+        }
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            left: -9px;
+            top: 50%;
+            transform: translateY(-50%);
+            border-width: 7px 11px 7px 0;
+            border-style: solid;
+            border-color: transparent #ffffff transparent transparent;
+        }
+
+        /* ==========================================
+           ANIMACIONS DEL PERSONATGE
+           ========================================== */
+        @keyframes comicBounceIdle {
+            0%, 100% { transform: translateY(0px) rotate(-1deg); }
+            50% { transform: translateY(-7px) rotate(2deg); }
+        }
+        .arale-idle {
+            animation: comicBounceIdle 2.2s ease-in-out infinite;
+        }
+
+        @keyframes comicActionJump {
+            0%, 100% { transform: scale(1) translateY(0) rotate(0deg); }
+            30% { transform: scale(1.15) translateY(-18px) rotate(-8deg); }
+            65% { transform: scale(1.15) translateY(-18px) rotate(8deg); }
+        }
+        .arale-action {
+            animation: comicActionJump 0.65s ease-in-out;
+        }
+
+        @keyframes comicShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px) rotate(-2deg); }
+            40% { transform: translateX(8px) rotate(2deg); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .comic-shake {
+            animation: comicShake 0.4s ease-in-out;
+        }
+
+        /* Fitxes arrossegables */
+        .draggable-item {
+            touch-action: none;
+            cursor: grab;
+            border: 3px solid #0f172a;
+            box-shadow: 4px 4px 0px #0f172a;
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+        .draggable-item:active, .draggable-item.dragging {
+            cursor: grabbing;
+            transform: scale(1.1) rotate(-3deg);
+            z-index: 50;
+            box-shadow: 8px 8px 0px #0f172a;
+        }
+
+        .drop-zone {
+            border: 3px dashed #0f172a;
+            transition: all 0.2s ease;
+        }
+        .drop-zone.drag-over {
+            background-color: #fef08a;
+            transform: scale(1.02);
+            border-style: solid;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-4 sm:p-6 text-slate-900">
+
+    <!-- FONS DE PÀGINA DE CÒMIC MANGA (VINYETES INCLINADES I LÍNIES CINÈTIQUES) -->
+    <!-- Quan pugis 'images.jpeg' a GitHub al costat de l'HTML, es veurà la teva imatge directament; aquest SVG replica exactament el mateix disseny si no troba l'arxiu -->
+    <div class="manga-page-bg" aria-hidden="true">
+        <svg id="manga-bg-fallback" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice">
+            <defs>
+                <!-- Trama de punts manga -->
+                <pattern id="mangaDotsSmall" width="16" height="16" patternUnits="userSpaceOnUse">
+                    <circle cx="4" cy="4" r="1.8" fill="#0f172a" fill-opacity="0.35"/>
+                </pattern>
+                <pattern id="mangaDotsLarge" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <circle cx="6" cy="6" r="2.8" fill="#0f172a" fill-opacity="0.5"/>
+                </pattern>
+                <!-- Línies cinètiques radials (Focus lines) -->
+                <clipPath id="centerPanelClip">
+                    <polygon points="-50,360 1050,150 1050,620 -50,740"/>
+                </clipPath>
+                <clipPath id="bottomRightClip">
+                    <polygon points="730,660 1050,630 1050,1050 830,1050"/>
+                </clipPath>
+            </defs>
+
+            <!-- Base blanca del paper manga -->
+            <rect width="1000" height="1000" fill="#ffffff"/>
+
+            <!-- Vinyeta superior esquerra (trama de punts) -->
+            <polygon points="-20,-20 35,-20 115,330 -20,355" fill="url(#mangaDotsLarge)" stroke="#0f172a" stroke-width="8"/>
+
+            <!-- Vinyeta superior central (trama suau) -->
+            <polygon points="52,-20 790,-20 845,180 135,325" fill="url(#mangaDotsSmall)" stroke="#0f172a" stroke-width="8"/>
+
+            <!-- Vinyeta superior dreta -->
+            <polygon points="810,-20 1020,-20 1020,145 865,175" fill="url(#mangaDotsSmall)" stroke="#0f172a" stroke-width="8"/>
+
+            <!-- Vinyeta central d'acció amb línies cinètiques radials -->
+            <g clip-path="url(#centerPanelClip)">
+                <rect x="-50" y="140" width="1100" height="620" fill="#ffffff"/>
+                <g stroke="#0f172a" stroke-linecap="round">
+                    <line x1="500" y1="450" x2="-80" y2="120" stroke-width="14"/>
+                    <line x1="500" y1="450" x2="-80" y2="190" stroke-width="6"/>
+                    <line x1="500" y1="450" x2="-80" y2="250" stroke-width="18"/>
+                    <line x1="500" y1="450" x2="-80" y2="310" stroke-width="5"/>
+                    <line x1="500" y1="450" x2="-80" y2="380" stroke-width="12"/>
+                    <line x1="500" y1="450" x2="-80" y2="440" stroke-width="4"/>
+                    <line x1="500" y1="450" x2="-80" y2="510" stroke-width="16"/>
+                    <line x1="500" y1="450" x2="-80" y2="570" stroke-width="7"/>
+                    <line x1="500" y1="450" x2="-80" y2="630" stroke-width="15"/>
+                    <line x1="500" y1="450" x2="-80" y2="700" stroke-width="9"/>
+                    <line x1="500" y1="450" x2="-80" y2="770" stroke-width="18"/>
+
+                    <line x1="500" y1="450" x2="1080" y2="110" stroke-width="16"/>
+                    <line x1="500" y1="450" x2="1080" y2="180" stroke-width="6"/>
+                    <line x1="500" y1="450" x2="1080" y2="240" stroke-width="19"/>
+                    <line x1="500" y1="450" x2="1080" y2="300" stroke-width="5"/>
+                    <line x1="500" y1="450" x2="1080" y2="365" stroke-width="14"/>
+                    <line x1="500" y1="450" x2="1080" y2="430" stroke-width="8"/>
+                    <line x1="500" y1="450" x2="1080" y2="495" stroke-width="17"/>
+                    <line x1="500" y1="450" x2="1080" y2="560" stroke-width="6"/>
+                    <line x1="500" y1="450" x2="1080" y2="625" stroke-width="15"/>
+                    <line x1="500" y1="450" x2="1080" y2="690" stroke-width="11"/>
+
+                    <line x1="500" y1="450" x2="120" y2="120" stroke-width="10"/>
+                    <line x1="500" y1="450" x2="260" y2="120" stroke-width="7"/>
+                    <line x1="500" y1="450" x2="390" y2="120" stroke-width="12"/>
+                    <line x1="500" y1="450" x2="620" y2="120" stroke-width="9"/>
+                    <line x1="500" y1="450" x2="760" y2="120" stroke-width="13"/>
+                    <line x1="500" y1="450" x2="910" y2="120" stroke-width="8"/>
+
+                    <line x1="500" y1="450" x2="110" y2="780" stroke-width="11"/>
+                    <line x1="500" y1="450" x2="250" y2="780" stroke-width="6"/>
+                    <line x1="500" y1="450" x2="380" y2="780" stroke-width="13"/>
+                    <line x1="500" y1="450" x2="610" y2="780" stroke-width="8"/>
+                    <line x1="500" y1="450" x2="750" y2="780" stroke-width="12"/>
+                    <line x1="500" y1="450" x2="890" y2="780" stroke-width="9"/>
+                </g>
+                <!-- Centre blanc difuminat perquè les vinyetes del joc destaquin netes -->
+                <ellipse cx="500" cy="445" rx="340" ry="175" fill="#ffffff"/>
+            </g>
+            <!-- Marc gruixut de la vinyeta central -->
+            <polygon points="-50,360 1050,150 1050,620 -50,740" fill="none" stroke="#0f172a" stroke-width="9"/>
+
+            <!-- Vinyeta inferior esquerra -->
+            <polygon points="-20,755 55,748 135,1020 -20,1020" fill="#ffffff" stroke="#0f172a" stroke-width="8"/>
+
+            <!-- Vinyeta inferior central (trama de punts) -->
+            <polygon points="75,746 710,665 810,1020 155,1020" fill="url(#mangaDotsLarge)" stroke="#0f172a" stroke-width="8"/>
+
+            <!-- Vinyeta inferior dreta amb línies cinètiques -->
+            <g clip-path="url(#bottomRightClip)">
+                <rect x="720" y="620" width="340" height="440" fill="#ffffff"/>
+                <g stroke="#0f172a" stroke-width="6">
+                    <line x1="880" y1="840" x2="710" y2="640"/>
+                    <line x1="880" y1="840" x2="740" y2="730"/>
+                    <line x1="880" y1="840" x2="760" y2="830"/>
+                    <line x1="880" y1="840" x2="780" y2="930"/>
+                    <line x1="880" y1="840" x2="800" y2="1030"/>
+                    <line x1="880" y1="840" x2="1040" y2="620"/>
+                    <line x1="880" y1="840" x2="1050" y2="740"/>
+                    <line x1="880" y1="840" x2="1050" y2="860"/>
+                    <line x1="880" y1="840" x2="1050" y2="980"/>
+                </g>
+                <circle cx="885" cy="840" r="85" fill="#ffffff"/>
+            </g>
+            <polygon points="730,660 1050,630 1050,1050 830,1050" fill="none" stroke="#0f172a" stroke-width="8"/>
+        </svg>
+    </div>
+
+    <!-- CAPÇALERA SUPERIOR DE CÒMIC (VISIBLE DURANT EL JOC) -->
+    <header id="game-header" class="hidden max-w-2xl w-full mx-auto comic-box-sm bg-yellow-300 px-4 py-2.5 flex items-center justify-between mb-4">
+        <button id="btn-home" type="button" class="comic-btn bg-white hover:bg-slate-100 text-slate-900 font-comic-title text-lg px-4 py-1 tracking-wider cursor-pointer">
+            &lt; PORTADA
+        </button>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <span class="bg-white border-2 border-slate-900 font-comic-title text-base sm:text-lg px-3 py-0.5 text-pink-600">
+                ONA
+            </span>
+            <span class="bg-sky-300 border-2 border-slate-900 font-comic-title text-base sm:text-lg px-3 py-0.5 text-slate-900">
+                CAPÍTOL <span id="header-level">1</span>
+            </span>
+            <span class="bg-white border-2 border-slate-900 font-comic-title text-base sm:text-lg px-3 py-0.5 text-amber-600 flex items-center gap-1">
+                <svg class="w-4 h-4 fill-amber-400 stroke-slate-900 stroke-2" viewBox="0 0 24 24">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+                <span id="header-stars">0</span>
+            </span>
+        </div>
+    </header>
+
+    <!-- CONTENIDOR PRINCIPAL -->
+    <main class="flex-grow flex items-center justify-center w-full">
+
+        <!-- ========================================== -->
+        <!-- PORTADA DEL CÒMIC DE L'ONA                 -->
+        <!-- ========================================== -->
+        <section id="screen-welcome" class="comic-box p-6 sm:p-9 max-w-md w-full text-center relative">
+            
+            <!-- Etiqueta superior d'edició de còmic -->
+            <div class="flex items-center justify-between border-b-4 border-slate-900 pb-2 mb-5">
+                <span class="bg-pink-500 text-white font-comic-title text-sm px-2.5 py-0.5 border-2 border-slate-900 -rotate-2">
+                    EDICIÓ ESPECIAL
+                </span>
+                <span class="font-comic-title text-sm text-slate-700 tracking-widest">
+                    5È DE PRIMÀRIA · VOL. 1
+                </span>
+            </div>
+
+            <!-- Avatar de perfil de l'Ona (Arale amb gorra rosa) -->
+            <div class="mb-5 flex justify-center relative">
+                <div class="w-40 h-40 rounded-full bg-slate-900 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] flex items-center justify-center overflow-hidden arale-idle">
+                    <!-- Carrega el teu fitxer 'pngaaa-8366002-1000x1032.jpg' quan el pugis a GitHub -->
+                    <img 
+                        id="arale-profile-img" 
+                        src="pngaaa-8366002-1000x1032.jpg" 
+                        alt="Perfil de l'Ona" 
+                        class="w-full h-full object-cover scale-105"
+                        onerror="this.style.display='none'; document.getElementById('arale-custom-svg').classList.remove('hidden');"
+                    >
+                    <!-- Respatller vectorial amb el mateix estil i fons fosc de la teva imatge -->
+                    <svg id="arale-custom-svg" class="hidden w-full h-full" viewBox="0 0 200 200" fill="none">
+                        <circle cx="100" cy="100" r="100" fill="#090D16"/>
+                        <!-- Cabell lila fosc -->
+                        <path d="M32 115C32 62 58 35 100 35C142 35 168 62 168 115C168 152 158 175 142 182L134 135H66L58 182C42 175 32 152 32 115Z" fill="#6B21A8"/>
+                        <!-- Aleta blanca esquerra -->
+                        <path d="M40 72C26 52 15 40 12 43C9 46 16 68 18 76C12 78 12 86 18 89C14 94 18 102 26 101L42 94L40 72Z" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/>
+                        <!-- Aleta blanca dreta -->
+                        <path d="M160 72C174 52 185 40 188 43C191 46 184 68 182 76C188 78 188 86 182 89C186 94 182 102 174 101L158 94L160 72Z" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/>
+                        <!-- Gorra rosa -->
+                        <path d="M42 78C42 38 66 20 100 20C134 20 158 38 158 78H42Z" fill="#F472B6"/>
+                        <!-- Ombra dreta gorra -->
+                        <path d="M100 20C134 20 158 38 158 78H100V20Z" fill="#EC4899"/>
+                        <!-- Panell frontal negre de la gorra -->
+                        <rect x="52" y="34" width="96" height="36" rx="12" fill="#1E293B" stroke="#FFFFFF" stroke-width="3"/>
+                        <!-- Text ARALE groc -->
+                        <text x="100" y="61" text-anchor="middle" fill="#FACC15" font-family="Bangers, sans-serif" font-size="30" letter-spacing="2">ARALE</text>
+                        <!-- Visera vermella i blanca -->
+                        <path d="M38 78C65 86 135 86 162 78L166 86C135 95 65 95 34 86L38 78Z" fill="#EF4444"/>
+                        <path d="M34 86C65 95 135 95 166 86L168 92C135 101 65 101 32 92L34 86Z" fill="#FFFFFF"/>
+                        <!-- Orelles -->
+                        <circle cx="44" cy="126" r="13" fill="#FDBA74"/>
+                        <circle cx="156" cy="126" r="13" fill="#FB923C"/>
+                        <!-- Cara -->
+                        <path d="M48 92H152V132C152 162 130 182 100 182C70 182 48 162 48 132V92Z" fill="#FED7AA"/>
+                        <path d="M100 92H152V132C152 162 130 182 100 182V92Z" fill="#FDBA74"/>
+                        <!-- Serrell lila -->
+                        <path d="M48 90C58 95 68 95 76 88C84 95 94 95 100 88C106 95 116 95 124 88C132 95 142 95 152 90V106C142 104 134 108 126 112C118 106 108 108 100 112C92 108 82 106 74 112C66 108 58 104 48 106V90Z" fill="#6B21A8"/>
+                        <!-- Ulleres negres gruixudes -->
+                        <rect x="46" y="106" width="46" height="36" rx="12" fill="none" stroke="#1E293B" stroke-width="7"/>
+                        <rect x="108" y="106" width="46" height="36" rx="12" fill="none" stroke="#1E293B" stroke-width="7"/>
+                        <path d="M92 120H108" stroke="#1E293B" stroke-width="7"/>
+                        <!-- Ulls tancats feliços -->
+                        <path d="M58 126C62 116 76 116 80 126" stroke="#1E293B" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M120 126C124 116 138 116 142 126" stroke="#1E293B" stroke-width="4" stroke-linecap="round"/>
+                        <!-- Nas -->
+                        <path d="M96 140C98 136 102 136 104 140" stroke="#9A3412" stroke-width="3" stroke-linecap="round"/>
+                        <!-- Boca gran somrient -->
+                        <path d="M64 148C85 154 115 154 136 148C134 172 118 180 100 180C82 180 66 172 64 148Z" fill="#7F1D1D"/>
+                        <path d="M66 149C86 154 114 154 134 149L132 157C114 161 86 161 68 157L66 149Z" fill="#FFFFFF"/>
+                        <path d="M78 172C86 166 114 166 122 172C115 178 108 180 100 180C92 180 85 178 78 172Z" fill="#F87171"/>
+                        <!-- Samarreta i tirants blaus -->
+                        <path d="M56 178L144 178L154 200H46L56 178Z" fill="#EF4444"/>
+                        <rect x="72" y="176" width="14" height="24" fill="#3B82F6"/>
+                        <rect x="114" y="176" width="14" height="24" fill="#3B82F6"/>
+                        <rect x="70" y="186" width="18" height="6" stroke="#FACC15" stroke-width="2.5" fill="none"/>
+                        <rect x="112" y="186" width="18" height="6" stroke="#FACC15" stroke-width="2.5" fill="none"/>
+                    </svg>
+                </div>
+
+                <!-- Onomatopeia de còmic sense emojis -->
+                <span class="absolute -top-2 right-3 bg-yellow-300 text-slate-900 font-comic-title text-xl px-3 py-0.5 border-3 border-slate-900 shadow-[3px_3px_0px_#0f172a] rotate-12">
+                    N'CHA!
+                </span>
+            </div>
+
+            <h1 id="welcome-title" class="font-comic-title text-4xl sm:text-5xl text-slate-900 mb-2 tracking-wide">
+                HOLA, ONA!
+            </h1>
+            
+            <p id="welcome-subtitle" class="text-slate-700 font-bold text-base sm:text-lg mb-6 leading-snug">
+                Preparada per entrar a la Vila del Pingüí i superar els reptes matemàtics?
+            </p>
+
+            <!-- Quadre d'estat del progrés (només es mostra si l'Ona ja ha entrat abans) -->
+            <div id="saved-progress-badge" class="hidden mb-6 p-3.5 bg-yellow-200 border-3 border-slate-900 shadow-[4px_4px_0px_#0f172a] text-slate-900 font-comic-title text-xl flex items-center justify-center gap-4">
+                <span>CAPÍTOL ACTUAL: <span id="display-level" class="text-pink-600">1</span></span>
+                <span>|</span>
+                <span>ESTRELLES: <span id="display-stars" class="text-amber-600">0</span></span>
+            </div>
+
+            <!-- Indicador discret de sincronització amb el núvol -->
+            <div id="sync-status-badge" class="mb-4 text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center justify-center gap-1.5">
+                <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 border border-slate-900 inline-block"></span>
+                <span id="sync-text">Comprovant partida guardada...</span>
+            </div>
+
+            <!-- Botó principal d'acció -->
+            <button id="btn-main-action" type="button" class="comic-btn w-full py-4 px-6 bg-pink-500 hover:bg-pink-400 text-white font-comic-title text-2xl tracking-wider cursor-pointer">
+                COMENÇAR L'AVENTURA!
+            </button>
+
+            <!-- Opció secundària discreta per reiniciar -->
+            <div class="mt-5">
+                <button id="btn-reset-progress" type="button" class="hidden text-xs font-bold text-slate-500 hover:text-rose-600 underline uppercase tracking-wider cursor-pointer">
+                    Reiniciar còmic des del Capítol 1
+                </button>
+            </div>
+
+            <!-- Confirmació estil còmic -->
+            <div id="reset-confirm-box" class="hidden mt-4 p-3.5 bg-rose-100 border-3 border-slate-900 text-xs">
+                <p class="font-bold text-slate-900 mb-2.5 text-sm">Ona, segur que vols esborrar el progrés i tornar al Capítol 1?</p>
+                <div class="flex justify-center gap-3">
+                    <button id="btn-reset-yes" type="button" class="comic-btn px-4 py-1.5 bg-rose-500 text-white font-comic-title text-base cursor-pointer">SÍ, REINICIA</button>
+                    <button id="btn-reset-no" type="button" class="comic-btn px-4 py-1.5 bg-white text-slate-900 font-comic-title text-base cursor-pointer">CANCEL·LA</button>
+                </div>
+            </div>
+
+            <!-- Selector local ràpid per provar les teves pròpies imatges a la previsualització -->
+            <div class="mt-6 pt-3 border-t-2 border-dashed border-slate-300 flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold text-slate-500">
+                <span>Prova les teves imatges aquí:</span>
+                <label class="cursor-pointer bg-slate-100 hover:bg-yellow-200 text-slate-800 border-2 border-slate-900 px-2 py-0.5 transition-colors">
+                    + Avatar Arale
+                    <input type="file" id="input-local-avatar" accept="image/*" class="hidden">
+                </label>
+                <label class="cursor-pointer bg-slate-100 hover:bg-yellow-200 text-slate-800 border-2 border-slate-900 px-2 py-0.5 transition-colors">
+                    + Fons Manga
+                    <input type="file" id="input-local-bg" accept="image/*" class="hidden">
+                </label>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- PANTALLA 2: VINYETA INTERACTIVA DE JOC     -->
+        <!-- ========================================== -->
+        <section id="screen-game" class="hidden max-w-2xl w-full comic-box p-5 sm:p-8">
+            
+            <!-- Capçalera de vinyeta amb el personatge de l'Ona i bocadillo de diàleg -->
+            <div class="flex items-center gap-4 sm:gap-5 mb-6">
+                <div id="game-character" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-sky-200 border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] flex items-center justify-center shrink-0 overflow-hidden arale-idle">
+                    <img 
+                        id="arale-game-img"
+                        src="pngaaa-8366002-1000x1032.jpg" 
+                        alt="Ona Arale" 
+                        class="w-full h-full object-cover"
+                        onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+                    >
+                    <svg id="arale-game-svg" class="hidden w-full h-full" viewBox="0 0 200 200" fill="none">
+                        <path d="M66 149C86 154 114 154 134 149L132 157C114 161 86 161 68 157L66 149Z" fill="#FFFFFF"/>
+                    </svg>
+                </div>
+
+                <!-- Bocadillo de diàleg de còmic -->
+                <div class="speech-bubble flex-1 p-3.5 sm:p-4">
+                    <span class="block font-comic-title text-sm text-pink-600 tracking-wider mb-0.5">
+                        MISSIÓ PER A L'ONA:
+                    </span>
+                    <p id="arale-speech" class="text-slate-900 font-bold text-base sm:text-lg leading-snug">
+                        Arrossega cada número dins de la vinyeta correcta!
+                    </p>
+                </div>
+            </div>
+
+            <!-- Vinyetes de destinació (Drop Zones) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                <div id="zone-multiple-5" data-accept="multiple5" class="drop-zone min-h-[145px] p-4 bg-emerald-50 flex flex-col items-center justify-between">
+                    <span class="font-comic-title text-xl text-slate-900 bg-emerald-300 border-2 border-slate-900 px-4 py-0.5 tracking-wide">
+                        MÚLTIPLES DE 5
+                    </span>
+                    <div class="dropped-cards flex flex-wrap justify-center gap-2.5 my-3 min-h-[50px] w-full"></div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-800">Deixa'ls aquí dins</span>
+                </div>
+
+                <div id="zone-not-multiple-5" data-accept="other" class="drop-zone min-h-[145px] p-4 bg-sky-50 flex flex-col items-center justify-between">
+                    <span class="font-comic-title text-xl text-slate-900 bg-sky-300 border-2 border-slate-900 px-4 py-0.5 tracking-wide">
+                        ALTRES NÚMEROS
+                    </span>
+                    <div class="dropped-cards flex flex-wrap justify-center gap-2.5 my-3 min-h-[50px] w-full"></div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-sky-800">Deixa'ls aquí dins</span>
+                </div>
+            </div>
+
+            <!-- Safata de fitxes arrossegables -->
+            <div class="bg-slate-100 p-4 border-3 border-slate-900 mb-6">
+                <p class="font-comic-title text-sm text-slate-600 tracking-wider text-center mb-3">
+                    FITXES DISPONIBLES (ARROSSEGA AMB EL DIT O EL RATOLÍ)
+                </p>
+                <div id="cards-pool" class="flex flex-wrap justify-center gap-3.5 min-h-[56px]"></div>
+            </div>
+
+            <!-- Botons d'acció -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="btn-check-drag" type="button" class="comic-btn flex-1 py-3.5 px-6 bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
+                    COMPROVAR RESULTAT!
+                </button>
+                <button id="btn-next-challenge" type="button" class="hidden comic-btn flex-1 py-3.5 px-6 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
+                    SEGÜENT CAPÍTOL (+5 ESTRELLES) &gt;&gt;
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="text-center py-3 font-comic-title text-sm tracking-widest text-slate-700">
+        CÒMIC MATEMÀTIC DE L'ONA · VILA DEL PINGÜÍ
+    </footer>
+
+    <script>
+        // ==========================================
+        // 1. CONFIGURACIÓ SUPABASE + DETECCIÓ DE L'ONA
+        // ==========================================
+        const SUPABASE_URL = "https://plgdcuwkhvtsawnudcdp.supabase.co";
+        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsZ2RjdXdraHZ0c2F3bnVkY2RwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMjcxNjMsImV4cCI6MjExMTkwMzE2M30.l8hLvu1Vx8ltpY6DpwKRu_OkvZSoIDADRSTzqW2DKwQ";
+        const SUPABASE_TABLE = "manga_aventura"; // Taula exclusiva creada a Supabase
+        const PROGRESS_KEY = 'ona_manga_progres_v1';
+
+        let userProgress = {
+            hasStarted: false,
+            currentLevel: 1,
+            stars: 0
+        };
+
+        function updateSyncBadge(status, text) {
+            const dot = document.getElementById('sync-dot');
+            const label = document.getElementById('sync-text');
+            if (!dot || !label) return;
+            label.textContent = text;
+            dot.className = 'w-2.5 h-2.5 rounded-full border border-slate-900 inline-block ' + 
+                (status === 'ok' ? 'bg-emerald-400' : (status === 'loading' ? 'bg-amber-400 animate-ping' : 'bg-slate-400'));
+        }
+
+        // Llegeix l'últim estat guardat de l'Ona des de la taula 'manga_aventura'
+        async function fetchProgressFromSupabase() {
+            try {
+                const url = `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?select=*&order=id.desc&limit=1`;
+                const res = await fetch(url, {
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+                    }
+                });
+                if (!res.ok) return null;
+                const rows = await res.json();
+                if (rows && rows.length > 0) {
+                    const latest = rows[0];
+                    return {
+                        hasStarted: Boolean(latest.has_started),
+                        currentLevel: Number(latest.current_level) || 1,
+                        stars: Number(latest.stars) || 0
+                    };
+                }
+                return null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        // Guarda cada avanç de l'Ona a la taula 'manga_aventura'
+        async function saveProgressToSupabase(actionLabel = 'PROGRES') {
+            try {
+                localStorage.setItem(PROGRESS_KEY, JSON.stringify(userProgress));
+            } catch (e) {}
+
+            document.getElementById('header-level').textContent = userProgress.currentLevel;
+            document.getElementById('header-stars').textContent = userProgress.stars;
+
+            try {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}`, {
+                    method: 'POST',
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'return=minimal'
+                    },
+                    body: JSON.stringify({
+                        has_started: userProgress.hasStarted,
+                        current_level: userProgress.currentLevel,
+                        stars: userProgress.stars,
+                        action_label: actionLabel,
+                        updated_at: Date.now()
+                    })
+                });
+                if (!res.ok) throw new Error('Error Supabase');
+                updateSyncBadge('ok', 'Partida sincronitzada al núvol');
+            } catch (e) {
+                updateSyncBadge('offline', 'Guardat en aquest dispositiu');
+            }
+        }
+
+        // Esborra els registres de la taula 'manga_aventura' si prem "Reiniciar còmic"
+        async function resetProgressInSupabase() {
+            localStorage.removeItem(PROGRESS_KEY);
+            userProgress = { hasStarted: false, currentLevel: 1, stars: 0 };
+            updateSyncBadge('loading', 'Reiniciant partida...');
+            try {
+                await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?id=gt.0`, {
+                    method: 'DELETE',
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+                    }
+                });
+                updateSyncBadge('ok', 'Partida reiniciada des de zero');
+            } catch (e) {
+                updateSyncBadge('offline', 'Reiniciat en aquest dispositiu');
+            }
+            updateWelcomeScreen();
+        }
+
+        async function loadProgress() {
+            updateSyncBadge('loading', 'Buscant partida de l\'Ona...');
+            
+            // 1. Càrrega ràpida des de la memòria del navegador
+            try {
+                const saved = localStorage.getItem(PROGRESS_KEY);
+                if (saved) {
+                    userProgress = JSON.parse(saved);
+                    updateWelcomeScreen();
+                }
+            } catch (e) {}
+
+            // 2. Comprovació real a Supabase (preval si hi ha dades al núvol o si ha canviat de dispositiu)
+            const cloudData = await fetchProgressFromSupabase();
+            if (cloudData) {
+                if (!userProgress.hasStarted || cloudData.currentLevel >= userProgress.currentLevel) {
+                    userProgress = cloudData;
+                    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(userProgress)); } catch (e) {}
+                }
+                updateSyncBadge('ok', 'Progrés recuperat del núvol');
+            } else if (userProgress.hasStarted) {
+                updateSyncBadge('offline', 'Progrés carregat des del dispositiu');
+            } else {
+                updateSyncBadge('ok', 'Primera lectura llesta!');
+            }
+
+            updateWelcomeScreen();
+        }
+
+        function updateWelcomeScreen() {
+            const title = document.getElementById('welcome-title');
+            const subtitle = document.getElementById('welcome-subtitle');
+            const badge = document.getElementById('saved-progress-badge');
+            const btnMain = document.getElementById('btn-main-action');
+            const btnReset = document.getElementById('btn-reset-progress');
+
+            if (userProgress.hasStarted) {
+                // L'ONA JA HA ENTRAT ABANS -> OPCIÓ DE CONTINUAR
+                title.textContent = "HOLA DE NOU, ONA!";
+                subtitle.textContent = "La teva aventura continua exactament on la vas deixar!";
+                
+                document.getElementById('display-level').textContent = userProgress.currentLevel;
+                document.getElementById('display-stars').textContent = userProgress.stars;
+                badge.classList.remove('hidden');
+                
+                btnMain.textContent = `CONTINUAR L'AVENTURA (CAP. ${userProgress.currentLevel})`;
+                btnMain.className = "comic-btn w-full py-4 px-6 bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer";
+                
+                btnReset.classList.remove('hidden');
+            } else {
+                // PRIMERA VEGADA DE L'ONA -> OPCIÓ DE COMENÇAR
+                title.textContent = "BENVINGUDA, ONA!";
+                subtitle.textContent = "Preparada per superar els reptes matemàtics d'aquest còmic?";
+                badge.classList.add('hidden');
+                
+                btnMain.textContent = "COMENÇAR L'AVENTURA!";
+                btnMain.className = "comic-btn w-full py-4 px-6 bg-pink-500 hover:bg-pink-400 text-white font-comic-title text-2xl tracking-wider cursor-pointer";
+                
+                btnReset.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('btn-main-action').addEventListener('click', () => {
+            if (!userProgress.hasStarted) {
+                userProgress.hasStarted = true;
+                saveProgressToSupabase('INICI_AVENTURA');
+            }
+            openGameScreen();
+        });
+
+        document.getElementById('btn-home').addEventListener('click', () => {
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('game-header').classList.add('hidden');
+            document.getElementById('screen-welcome').classList.remove('hidden');
+            updateWelcomeScreen();
+        });
+
+        document.getElementById('btn-reset-progress').addEventListener('click', () => {
+            document.getElementById('reset-confirm-box').classList.remove('hidden');
+        });
+        document.getElementById('btn-reset-no').addEventListener('click', () => {
+            document.getElementById('reset-confirm-box').classList.add('hidden');
+        });
+        document.getElementById('btn-reset-yes').addEventListener('click', async () => {
+            document.getElementById('reset-confirm-box').classList.add('hidden');
+            await resetProgressInSupabase();
+        });
+
+        // ==========================================
+        // 2. SISTEMA ARROSSEGABLE ESTIL CÒMIC
+        // ==========================================
+        function openGameScreen() {
+            document.getElementById('screen-welcome').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+            document.getElementById('game-header').classList.remove('hidden');
+            document.getElementById('header-level').textContent = userProgress.currentLevel;
+            document.getElementById('header-stars').textContent = userProgress.stars;
+            setupChallenge();
+        }
+
+        function setupChallenge() {
+            const pool = document.getElementById('cards-pool');
+            const zoneMult = document.querySelector('#zone-multiple-5 .dropped-cards');
+            const zoneOther = document.querySelector('#zone-not-multiple-5 .dropped-cards');
+            const speech = document.getElementById('arale-speech');
+
+            pool.innerHTML = '';
+            zoneMult.innerHTML = '';
+            zoneOther.innerHTML = '';
+
+            document.getElementById('btn-check-drag').classList.remove('hidden');
+            document.getElementById('btn-next-challenge').classList.add('hidden');
+            speech.textContent = `Capítol ${userProgress.currentLevel}: Ona, arrossega cada número a la seva vinyeta!`;
+
+            const mults = [15, 25, 30, 45, 50, 65, 70, 85, 95].sort(() => Math.random() - 0.5).slice(0, 2);
+            const others = [12, 18, 23, 34, 41, 52, 67, 74, 88].sort(() => Math.random() - 0.5).slice(0, 2);
+
+            const items = [
+                ...mults.map(n => ({ num: n, type: 'multiple5' })),
+                ...others.map(n => ({ num: n, type: 'other' }))
+            ].sort(() => Math.random() - 0.5);
+
+            items.forEach((item, idx) => {
+                const card = document.createElement('div');
+                card.id = `drag-card-${idx}`;
+                card.dataset.type = item.type;
+                card.textContent = item.num;
+                card.className = "draggable-item w-16 h-14 bg-yellow-200 flex items-center justify-center font-comic-title text-3xl text-slate-900";
+                
+                enablePointerDrag(card);
+                pool.appendChild(card);
+            });
+        }
+
+        function enablePointerDrag(el) {
+            let startX = 0, startY = 0;
+
+            el.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                el.setPointerCapture(e.pointerId);
+                el.classList.add('dragging');
+                startX = e.clientX;
+                startY = e.clientY;
+            });
+
+            el.addEventListener('pointermove', (e) => {
+                if (!el.classList.contains('dragging')) return;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                el.style.transform = `translate(${dx}px, ${dy}px) scale(1.1) rotate(-3deg)`;
+
+                el.style.visibility = 'hidden';
+                const elemBelow = document.elementFromPoint(e.clientX, e.clientY);
+                el.style.visibility = 'visible';
+
+                document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('drag-over'));
+                const dropZone = elemBelow ? elemBelow.closest('.drop-zone') : null;
+                if (dropZone) dropZone.classList.add('drag-over');
+            });
+
+            el.addEventListener('pointerup', (e) => {
+                if (!el.classList.contains('dragging')) return;
+                el.classList.remove('dragging');
+                el.style.transform = '';
+
+                el.style.visibility = 'hidden';
+                const elemBelow = document.elementFromPoint(e.clientX, e.clientY);
+                el.style.visibility = 'visible';
+
+                document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('drag-over'));
+                const dropZone = elemBelow ? elemBelow.closest('.drop-zone') : null;
+
+                if (dropZone) {
+                    dropZone.querySelector('.dropped-cards').appendChild(el);
+                } else {
+                    document.getElementById('cards-pool').appendChild(el);
+                }
+            });
+        }
+
+        document.getElementById('btn-check-drag').addEventListener('click', () => {
+            const poolCount = document.getElementById('cards-pool').children.length;
+            const speech = document.getElementById('arale-speech');
+            const charEl = document.getElementById('game-character');
+
+            if (poolCount > 0) {
+                speech.textContent = "Ona, encara queden fitxes fora! Col·loca-les totes dins d'una vinyeta.";
+                charEl.classList.remove('comic-shake');
+                void charEl.offsetWidth;
+                charEl.classList.add('comic-shake');
+                return;
+            }
+
+            let allCorrect = true;
+            document.querySelectorAll('.drop-zone').forEach(zone => {
+                const expectedType = zone.dataset.accept;
+                const cards = zone.querySelectorAll('.draggable-item');
+                cards.forEach(c => {
+                    if (c.dataset.type === expectedType) {
+                        c.classList.remove('bg-yellow-200', 'bg-rose-400', 'text-white');
+                        c.classList.add('bg-emerald-300', 'text-slate-900');
+                    } else {
+                        allCorrect = false;
+                        c.classList.remove('bg-yellow-200', 'bg-emerald-300');
+                        c.classList.add('bg-rose-400', 'text-white');
+                    }
+                });
+            });
+
+            if (allCorrect) {
+                speech.textContent = "KIIIN! Brutal, Ona! Ho has classificat tot a la perfecció!";
+                charEl.classList.remove('arale-idle');
+                charEl.classList.add('arale-action');
+                setTimeout(() => {
+                    charEl.classList.remove('arale-action');
+                    charEl.classList.add('arale-idle');
+                }, 700);
+
+                document.getElementById('btn-check-drag').classList.add('hidden');
+                document.getElementById('btn-next-challenge').classList.remove('hidden');
+            } else {
+                speech.textContent = "OPS! Revisa les fitxes vermelles i canvia-les de vinyeta, Ona!";
+                charEl.classList.remove('comic-shake');
+                void charEl.offsetWidth;
+                charEl.classList.add('comic-shake');
+            }
+        });
+
+        document.getElementById('btn-next-challenge').addEventListener('click', () => {
+            userProgress.currentLevel += 1;
+            userProgress.stars += 5;
+            saveProgressToSupabase('CAPITOL_SUPERAT');
+            setupChallenge();
+        });
+
+        loadProgress();
+
+        // Amaga el fons SVG de respatller automàticament si l'arxiu 'images.jpeg' existeix al repositori de GitHub
+        const bgCheck = new Image();
+        bgCheck.onload = () => {
+            const fallbackSvg = document.getElementById('manga-bg-fallback');
+            if (fallbackSvg) fallbackSvg.style.display = 'none';
+        };
+        bgCheck.src = 'images.jpeg';
+
+        // Permet carregar les teves imatges locals a la vista prèvia per comprovar com queda
+        document.getElementById('input-local-avatar').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const url = URL.createObjectURL(file);
+            
+            const imgWelcome = document.getElementById('arale-profile-img');
+            imgWelcome.src = url;
+            imgWelcome.style.display = 'block';
+            document.getElementById('arale-custom-svg').classList.add('hidden');
+
+            const imgGame = document.getElementById('arale-game-img');
+            imgGame.src = url;
+            imgGame.style.display = 'block';
+            document.getElementById('arale-game-svg').classList.add('hidden');
+        });
+
+        document.getElementById('input-local-bg').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const url = URL.createObjectURL(file);
+            const bgContainer = document.querySelector('.manga-page-bg');
+            bgContainer.style.backgroundImage = `url('${url}')`;
+            const fallbackSvg = document.getElementById('manga-bg-fallback');
+            if (fallbackSvg) fallbackSvg.style.display = 'none';
+        });
+    </script>
+</body>
+</html>
