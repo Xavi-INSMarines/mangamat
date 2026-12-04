@@ -449,23 +449,47 @@
             <!-- Graella de vinyetes manga -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
                 
-                <!-- VINYETA 1 (Superior completa): El Dr. Slump demana ajuda per a l'Arale -->
-                <div id="manga-panel-1" class="manga-panel sm:col-span-2 bg-amber-50 p-4 sm:p-5 flex flex-col justify-between min-h-[245px] manga-panel-enter">
-                    <span class="absolute top-2 left-2 bg-slate-900 text-white font-comic-title text-xs px-2 py-0.5">1</span>
-                    <span class="absolute top-2 right-3 font-comic-title text-2xl text-pink-600 rotate-6 drop-shadow-[2px_2px_0px_#0f172a]">
+                <!-- VINYETA 1 (Superior completa): El Dr. Slump ben gran a l'esquerra i bocata a la dreta -->
+                <div id="manga-panel-1" class="manga-panel sm:col-span-2 bg-amber-50 p-4 sm:p-5 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-4 min-h-[270px] manga-panel-enter">
+                    <span class="absolute top-2 left-2 bg-slate-900 text-white font-comic-title text-xs px-2 py-0.5 z-20">1</span>
+                    <span class="absolute top-2 right-3 font-comic-title text-2xl text-pink-600 rotate-6 drop-shadow-[2px_2px_0px_#0f172a] z-20">
                         ATENCIÓ, ONA!
                     </span>
 
-                    <!-- Bocata de diàleg rodó estil manga -->
-                    <div class="manga-bubble-rect bubble-tail-bl max-w-md mx-auto mt-5 mb-3 z-10">
-                        <p class="text-slate-900 font-bold text-base sm:text-lg leading-snug">
+                    <!-- Personatge Dr. Slump ben gran -->
+                    <div class="order-2 sm:order-1 w-44 h-44 sm:w-52 sm:h-52 shrink-0 flex items-end justify-center -mb-5 arale-idle">
+                        <img src="drslump1.png" alt="Dr. Slump" class="w-full h-full object-contain object-bottom" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+                        <svg class="hidden w-full h-full" viewBox="0 0 120 120" fill="none">
+                            <path d="M22 65C14 48 24 22 45 20C55 12 75 12 85 22C102 24 108 46 98 62Z" fill="#451A03" stroke="#0F172A" stroke-width="4"/>
+                            <path d="M32 52H88V78C88 94 75 104 60 104C45 104 32 94 32 78V52Z" fill="#FDBA74" stroke="#0F172A" stroke-width="4"/>
+                            <circle cx="48" cy="64" r="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="3"/><circle cx="49" cy="64" r="2.5" fill="#0F172A"/>
+                            <circle cx="72" cy="64" r="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="3"/><circle cx="71" cy="64" r="2.5" fill="#0F172A"/>
+                            <path d="M42 82C42 75 78 75 78 82C78 93 68 97 60 97C52 97 42 93 42 82Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="3.5"/>
+                            <path d="M22 120L32 98H88L98 120H22Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="4"/>
+                            <polygon points="56,100 64,100 66,120 54,120" fill="#DC2626" stroke="#0F172A" stroke-width="2.5"/>
+                        </svg>
+                    </div>
+
+                    <!-- Bocata de diàleg estil manga -->
+                    <div class="order-1 sm:order-2 manga-bubble-rect bubble-tail-bl flex-1 mt-6 sm:my-auto z-10">
+                        <p class="text-slate-900 font-bold text-base sm:text-xl leading-snug">
                             "Ona! L'Arale necessita la teva ajuda per superar una sèrie de proves!"
                         </p>
                     </div>
+                </div>
 
-                    <!-- Personatge Dr. Slump a la part inferior de la vinyeta -->
-                    <div class="flex items-end justify-start pl-4 sm:pl-10 -mb-5">
-                        <div class="w-44 h-44 sm:w-32 sm:h-32 overflow-hidden flex items-end justify-center arale-idle">
+                <!-- VINYETA 2 (Inferior esquerra): Les peces del nou manga -->
+                <div id="manga-panel-2" class="hidden manga-panel manga-screentone-bg p-4 flex flex-col justify-between min-h-[300px]">
+                    <span class="absolute top-2 left-2 bg-slate-900 text-white font-comic-title text-xs px-2 py-0.5 z-20">2</span>
+                    
+                    <div class="manga-bubble-rect bubble-tail-bl mt-5 mb-2 z-10">
+                        <p class="text-slate-900 font-bold text-sm sm:text-base leading-snug">
+                            "A mesura que avancis, rebràs diferents parts del nou manga!"
+                        </p>
+                    </div>
+
+                    <div class="flex items-end justify-between px-1 -mb-4">
+                        <div class="w-40 h-40 sm:w-44 sm:h-44 shrink-0 flex items-end justify-center">
                             <img src="drslump1.png" alt="Dr. Slump" class="w-full h-full object-contain object-bottom" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
                             <svg class="hidden w-full h-full" viewBox="0 0 120 120" fill="none">
                                 <path d="M22 65C14 48 24 22 45 20C55 12 75 12 85 22C102 24 108 46 98 62Z" fill="#451A03" stroke="#0F172A" stroke-width="4"/>
@@ -477,34 +501,8 @@
                                 <polygon points="56,100 64,100 66,120 54,120" fill="#DC2626" stroke="#0F172A" stroke-width="2.5"/>
                             </svg>
                         </div>
-                    </div>
-                </div>
-
-                <!-- VINYETA 2 (Inferior esquerra): Les peces del nou manga -->
-                <div id="manga-panel-2" class="hidden manga-panel manga-screentone-bg p-4 flex flex-col justify-between min-h-[250px]">
-                    <span class="absolute top-2 left-2 bg-slate-900 text-white font-comic-title text-xs px-2 py-0.5">2</span>
-                    
-                    <div class="manga-bubble-rect bubble-tail-bl mt-5 mb-3 z-10">
-                        <p class="text-slate-900 font-bold text-sm sm:text-base leading-snug">
-                            "A mesura que avancis, rebràs diferents parts del nou manga!"
-                        </p>
-                    </div>
-
-                    <div class="flex items-end justify-between px-2 -mb-4">
-                        <div class="w-23 h-23 sm:w-28 sm:h-28 overflow-hidden flex items-end justify-center">
-                            <img src="drslump2.png" alt="Dr. Slump" class="w-full h-full object-contain object-bottom" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
-                            <svg class="hidden w-full h-full" viewBox="0 0 120 120" fill="none">
-                                <path d="M22 65C14 48 24 22 45 20C55 12 75 12 85 22C102 24 108 46 98 62Z" fill="#451A03" stroke="#0F172A" stroke-width="4"/>
-                                <path d="M32 52H88V78C88 94 75 104 60 104C45 104 32 94 32 78V52Z" fill="#FDBA74" stroke="#0F172A" stroke-width="4"/>
-                                <circle cx="48" cy="64" r="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="3"/><circle cx="49" cy="64" r="2.5" fill="#0F172A"/>
-                                <circle cx="72" cy="64" r="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="3"/><circle cx="71" cy="64" r="2.5" fill="#0F172A"/>
-                                <path d="M42 82C42 75 78 75 78 82C78 93 68 97 60 97C52 97 42 93 42 82Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="3.5"/>
-                                <path d="M22 120L32 98H88L98 120H22Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="4"/>
-                                <polygon points="56,100 64,100 66,120 54,120" fill="#DC2626" stroke="#0F172A" stroke-width="2.5"/>
-                            </svg>
-                        </div>
                         <!-- Fragment de pàgina del manga flotant -->
-                        <div class="bg-yellow-300 border-3 border-slate-900 shadow-[3px_3px_0px_#0f172a] px-2.5 py-2 mb-5 rotate-6 text-center">
+                        <div class="bg-yellow-300 border-3 border-slate-900 shadow-[3px_3px_0px_#0f172a] px-2.5 py-2 mb-6 rotate-6 text-center shrink-0">
                             <span class="block font-comic-title text-xs text-slate-900">PEÇA MANGA</span>
                             <span class="block font-comic-title text-lg text-pink-600">CAP. 1</span>
                         </div>
@@ -512,9 +510,9 @@
                 </div>
 
                 <!-- VINYETA 3 (Inferior dreta): La màquina especial del Dr. Slump -->
-                <div id="manga-panel-3" class="hidden manga-panel bg-sky-100 p-4 flex flex-col justify-between min-h-[250px]">
-                    <span class="absolute top-2 left-2 bg-slate-900 text-white font-comic-title text-xs px-2 py-0.5">3</span>
-                    <span class="absolute top-2 right-2 font-comic-title text-base text-rose-600 -rotate-6">
+                <div id="manga-panel-3" class="hidden manga-panel bg-sky-100 p-4 flex flex-col justify-between min-h-[300px]">
+                    <span class="absolute top-2 left-2 bg-slate-900 text-white font-comic-title text-xs px-2 py-0.5 z-20">3</span>
+                    <span class="absolute top-2 right-2 font-comic-title text-base text-rose-600 -rotate-6 z-20">
                         BZZZ-KLIN!
                     </span>
 
@@ -524,9 +522,9 @@
                         </p>
                     </div>
 
-                    <!-- Imatge de la màquina futurista de l'Arale -->
-                    <div class="flex items-end justify-end pr-2 -mb-2">
-                        <div class="w-44 h-44 sm:w-32 sm:h-32 flex items-center justify-center machine-active">
+                    <!-- Imatge de la màquina futurista ben gran -->
+                    <div class="flex items-end justify-center -mb-2">
+                        <div class="w-44 h-44 sm:w-48 sm:h-48 flex items-center justify-center machine-active">
                             <img src="machine.png" alt="Màquina especial del Dr. Slump" class="w-full h-full object-contain" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
                             <svg class="hidden w-full h-full" viewBox="0 0 120 120" fill="none">
                                 <circle cx="60" cy="10" r="6" fill="#EF4444" stroke="#0F172A" stroke-width="3"/>
