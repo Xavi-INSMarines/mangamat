@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Operació: Manga nou</title>
+    <title>El Còmic Matemàtic de l'Ona · Dr. Slump</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Tipografies estil còmic i manga: Bangers (títols/onomatopeies) i Comic Neue (diàlegs) -->
@@ -56,6 +56,24 @@
             box-shadow: 4px 4px 0px #0f172a;
         }
 
+        /* Animació d'aparició de cada vinyeta del Dr. Slump */
+        @keyframes panelPopIn {
+            0% { opacity: 0; transform: translateY(22px) scale(0.94); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .comic-panel-enter {
+            animation: panelPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes slumpWalkAdvance {
+            0% { transform: translateX(-28px) rotate(-6deg); opacity: 0; }
+            60% { transform: translateX(4px) rotate(3deg); opacity: 1; }
+            100% { transform: translateX(0px) rotate(0deg); opacity: 1; }
+        }
+        .slump-advance {
+            animation: slumpWalkAdvance 0.55s ease-out forwards;
+        }
+
         .comic-btn {
             border: 3px solid #0f172a;
             box-shadow: 5px 5px 0px #0f172a;
@@ -63,95 +81,95 @@
         }
         .comic-btn:hover {
             transform: translate(-1px, -1px);
-            box-shadow: 6px 6px 0px #0f172a;
-        }
-        .comic-btn:active {
-            transform: translate(4px, 4px);
-            box-shadow: 1px 1px 0px #0f172a;
-        }
-
-        /* Bocadillo de còmic amb cua cap a l'esquerra */
-        .speech-bubble {
-            position: relative;
-            background: #ffffff;
-            border: 3px solid #0f172a;
-            box-shadow: 4px 4px 0px #0f172a;
-        }
-        .speech-bubble::before {
-            content: '';
-            position: absolute;
-            left: -14px;
-            top: 50%;
-            transform: translateY(-50%);
-            border-width: 10px 14px 10px 0;
-            border-style: solid;
-            border-color: transparent #0f172a transparent transparent;
-        }
-        .speech-bubble::after {
-            content: '';
-            position: absolute;
-            left: -9px;
-            top: 50%;
-            transform: translateY(-50%);
-            border-width: 7px 11px 7px 0;
-            border-style: solid;
-            border-color: transparent #ffffff transparent transparent;
+            color: #0f172a;
+            transform: rotate(-1.5deg);
         }
 
         /* ==========================================
-           ANIMACIONS DEL PERSONATGE
+           ESTILS DE PÀGINA DE MANGA PER AL PRÒLEG
            ========================================== */
-        @keyframes comicBounceIdle {
-            0%, 100% { transform: translateY(0px) rotate(-1deg); }
-            50% { transform: translateY(-7px) rotate(2deg); }
+        .manga-panel {
+            position: relative;
+            border: 4px solid #0f172a;
+            box-shadow: 6px 6px 0px #0f172a;
+            background-color: #ffffff;
+            overflow: hidden;
         }
-        .arale-idle {
-            animation: comicBounceIdle 2.2s ease-in-out infinite;
+        .manga-screentone-bg {
+            background-image: radial-gradient(#0f172a 1.5px, transparent 1.5px);
+            background-size: 12px 12px;
         }
-
-        @keyframes comicActionJump {
-            0%, 100% { transform: scale(1) translateY(0) rotate(0deg); }
-            30% { transform: scale(1.15) translateY(-18px) rotate(-8deg); }
-            65% { transform: scale(1.15) translateY(-18px) rotate(8deg); }
-        }
-        .arale-action {
-            animation: comicActionJump 0.65s ease-in-out;
-        }
-
-        @keyframes comicShake {
-            0%, 100% { transform: translateX(0); }
-            20% { transform: translateX(-8px) rotate(-2deg); }
-            40% { transform: translateX(8px) rotate(2deg); }
-            60% { transform: translateX(-6px); }
-            80% { transform: translateX(6px); }
-        }
-        .comic-shake {
-            animation: comicShake 0.4s ease-in-out;
-        }
-
-        /* Fitxes arrossegables */
-        .draggable-item {
-            touch-action: none;
-            cursor: grab;
+        .manga-bubble {
+            position: relative;
+            background: #ffffff;
             border: 3px solid #0f172a;
+            border-radius: 50%;
             box-shadow: 4px 4px 0px #0f172a;
-            transition: transform 0.12s ease, box-shadow 0.12s ease;
+            padding: 1.1rem 1.4rem;
+            text-align: center;
         }
-        .draggable-item:active, .draggable-item.dragging {
-            cursor: grabbing;
-            transform: scale(1.1) rotate(-3deg);
-            z-index: 50;
-            box-shadow: 8px 8px 0px #0f172a;
+        .manga-bubble-rect {
+            position: relative;
+            background: #ffffff;
+            border: 3px solid #0f172a;
+            border-radius: 1.5rem;
+            box-shadow: 4px 4px 0px #0f172a;
+            padding: 0.95rem 1.2rem;
+            text-align: center;
         }
-
-        .drop-zone {
-            border: 3px dashed #0f172a;
-            transition: all 0.2s ease;
-        }
-        .drop-zone.drag-over {
-            background-color: #fef08a;
-            transform: scale(1.02);
+        /* Cua del bocata apuntant cap avall a l'esquerra (cap al personatge) */
+        .bubble-tail-bl::before {
+            content: '';
+            position: absolute;
+            bottom: -16px;
+            left: 28%;
+            border-width: 16px 14px 0 0;
             border-style: solid;
+            border-color: #0f172a transparent transparent transparent;
+        }
+        .bubble-tail-bl::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: calc(28% + 2px);
+            border-width: 11px 10px 0 0;
+            border-style: solid;
+            border-color: #ffffff transparent transparent transparent;
+        }
+        /* Cua del bocata apuntant cap avall a la dreta (cap a la màquina) */
+        .bubble-tail-br::before {
+            content: '';
+            position: absolute;
+            bottom: -16px;
+            right: 28%;
+            border-width: 16px 0 0 14px;
+            border-style: solid;
+            border-color: #0f172a transparent transparent transparent;
+        }
+        .bubble-tail-br::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            right: calc(28% + 2px);
+            border-width: 11px 0 0 10px;
+            border-style: solid;
+            border-color: #ffffff transparent transparent transparent;
+        }
+        @keyframes panelPopIn {
+            0% { opacity: 0; transform: scale(0.92) translateY(14px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .manga-panel-enter {
+            animation: panelPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes machineVibrate {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            25% { transform: translate(-2px, -2px) rotate(-1deg); }
+            50% { transform: translate(2px, 1px) rotate(1deg); }
+            75% { transform: translate(-1px, 2px) rotate(-0.5deg); }
+        }
+        .machine-active {
+            animation: machineVibrate 0.35s ease-in-out infinite;
         }
     </style>
 </head>
@@ -411,19 +429,128 @@
                     <button id="btn-reset-no" type="button" class="comic-btn px-4 py-1.5 bg-white text-slate-900 font-comic-title text-base cursor-pointer">CANCEL·LA</button>
                 </div>
             </div>
+        </section>
 
-            <!-- Selector local ràpid per provar les teves pròpies imatges a la previsualització -->
-            <div class="mt-6 pt-3 border-t-2 border-dashed border-slate-300 flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold text-slate-500">
-                <span>Prova les teves imatges aquí:</span>
-                <label class="cursor-pointer bg-slate-100 hover:bg-yellow-200 text-slate-800 border-2 border-slate-900 px-2 py-0.5 transition-colors">
-                    + Avatar Arale
-                    <input type="file" id="input-local-avatar" accept="image/*" class="hidden">
-                </label>
-                <label class="cursor-pointer bg-slate-100 hover:bg-yellow-200 text-slate-800 border-2 border-slate-900 px-2 py-0.5 transition-colors">
-                    + Fons Manga
-                    <input type="file" id="input-local-bg" accept="image/*" class="hidden">
-                </label>
+        <!-- ========================================== -->
+        <!-- PÀGINA DE MANGA: PRÒLEG DEL DR. SLUMP      -->
+        <!-- ========================================== -->
+        <section id="screen-story" class="hidden max-w-2xl w-full comic-box p-4 sm:p-6 bg-slate-100">
+            
+            <!-- Capçalera de pàgina de còmic -->
+            <div class="flex items-center justify-between border-b-4 border-slate-900 pb-2 mb-4 bg-white px-3 py-1.5 border-2">
+                <span class="bg-amber-300 text-slate-900 font-comic-title text-base px-2.5 py-0.5 border-2 border-slate-900 -rotate-1">
+                    PRÒLEG · LABORATORI NORIMAKI
+                </span>
+                <span id="story-page-counter" class="font-comic-title text-base text-slate-800 tracking-wider">
+                    VINYETA 1 / 3
+                </span>
             </div>
+
+            <!-- Graella de vinyetes manga -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                
+                <!-- VINYETA 1 (Superior completa): El Dr. Slump demana ajuda per a l'Arale -->
+                <div id="manga-panel-1" class="manga-panel sm:col-span-2 bg-amber-50 p-4 sm:p-5 flex flex-col justify-between min-h-[245px] manga-panel-enter">
+                    <span class="absolute top-2 left-2 bg-slate-900 text-white font-comic-title text-xs px-2 py-0.5">1</span>
+                    <span class="absolute top-2 right-3 font-comic-title text-2xl text-pink-600 rotate-6 drop-shadow-[2px_2px_0px_#0f172a]">
+                        ATENCIÓ, ONA!
+                    </span>
+
+                    <!-- Bocata de diàleg rodó estil manga -->
+                    <div class="manga-bubble-rect bubble-tail-bl max-w-md mx-auto mt-5 mb-3 z-10">
+                        <p class="text-slate-900 font-bold text-base sm:text-lg leading-snug">
+                            "Ona! L'Arale necessita la teva ajuda per superar una sèrie de proves!"
+                        </p>
+                    </div>
+
+                    <!-- Personatge Dr. Slump a la part inferior de la vinyeta -->
+                    <div class="flex items-end justify-start pl-4 sm:pl-10 -mb-5">
+                        <div class="w-28 h-28 sm:w-32 sm:h-32 overflow-hidden flex items-end justify-center arale-idle">
+                            <img src="drslump.png" alt="Dr. Slump" class="w-full h-full object-contain object-bottom" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+                            <svg class="hidden w-full h-full" viewBox="0 0 120 120" fill="none">
+                                <path d="M22 65C14 48 24 22 45 20C55 12 75 12 85 22C102 24 108 46 98 62Z" fill="#451A03" stroke="#0F172A" stroke-width="4"/>
+                                <path d="M32 52H88V78C88 94 75 104 60 104C45 104 32 94 32 78V52Z" fill="#FDBA74" stroke="#0F172A" stroke-width="4"/>
+                                <circle cx="48" cy="64" r="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="3"/><circle cx="49" cy="64" r="2.5" fill="#0F172A"/>
+                                <circle cx="72" cy="64" r="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="3"/><circle cx="71" cy="64" r="2.5" fill="#0F172A"/>
+                                <path d="M42 82C42 75 78 75 78 82C78 93 68 97 60 97C52 97 42 93 42 82Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="3.5"/>
+                                <path d="M22 120L32 98H88L98 120H22Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="4"/>
+                                <polygon points="56,100 64,100 66,120 54,120" fill="#DC2626" stroke="#0F172A" stroke-width="2.5"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VINYETA 2 (Inferior esquerra): Les peces del nou manga -->
+                <div id="manga-panel-2" class="hidden manga-panel manga-screentone-bg p-4 flex flex-col justify-between min-h-[250px]">
+                    <span class="absolute top-2 left-2 bg-slate-900 text-white font-comic-title text-xs px-2 py-0.5">2</span>
+                    
+                    <div class="manga-bubble-rect bubble-tail-bl mt-5 mb-3 z-10">
+                        <p class="text-slate-900 font-bold text-sm sm:text-base leading-snug">
+                            "A mesura que avancis, rebràs diferents parts del nou manga!"
+                        </p>
+                    </div>
+
+                    <div class="flex items-end justify-between px-2 -mb-4">
+                        <div class="w-24 h-24 sm:w-28 sm:h-28 overflow-hidden flex items-end justify-center">
+                            <img src="drslump.png" alt="Dr. Slump" class="w-full h-full object-contain object-bottom" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+                            <svg class="hidden w-full h-full" viewBox="0 0 120 120" fill="none">
+                                <path d="M22 65C14 48 24 22 45 20C55 12 75 12 85 22C102 24 108 46 98 62Z" fill="#451A03" stroke="#0F172A" stroke-width="4"/>
+                                <path d="M32 52H88V78C88 94 75 104 60 104C45 104 32 94 32 78V52Z" fill="#FDBA74" stroke="#0F172A" stroke-width="4"/>
+                                <circle cx="48" cy="64" r="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="3"/><circle cx="49" cy="64" r="2.5" fill="#0F172A"/>
+                                <circle cx="72" cy="64" r="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="3"/><circle cx="71" cy="64" r="2.5" fill="#0F172A"/>
+                                <path d="M42 82C42 75 78 75 78 82C78 93 68 97 60 97C52 97 42 93 42 82Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="3.5"/>
+                                <path d="M22 120L32 98H88L98 120H22Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="4"/>
+                                <polygon points="56,100 64,100 66,120 54,120" fill="#DC2626" stroke="#0F172A" stroke-width="2.5"/>
+                            </svg>
+                        </div>
+                        <!-- Fragment de pàgina del manga flotant -->
+                        <div class="bg-yellow-300 border-3 border-slate-900 shadow-[3px_3px_0px_#0f172a] px-2.5 py-2 mb-5 rotate-6 text-center">
+                            <span class="block font-comic-title text-xs text-slate-900">PEÇA MANGA</span>
+                            <span class="block font-comic-title text-lg text-pink-600">CAP. 1</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VINYETA 3 (Inferior dreta): La màquina especial del Dr. Slump -->
+                <div id="manga-panel-3" class="hidden manga-panel bg-sky-100 p-4 flex flex-col justify-between min-h-[250px]">
+                    <span class="absolute top-2 left-2 bg-slate-900 text-white font-comic-title text-xs px-2 py-0.5">3</span>
+                    <span class="absolute top-2 right-2 font-comic-title text-base text-rose-600 -rotate-6">
+                        BZZZ-KLIN!
+                    </span>
+
+                    <div class="manga-bubble-rect bubble-tail-br mt-5 mb-2 z-10">
+                        <p class="text-slate-900 font-bold text-sm sm:text-base leading-snug">
+                            "Quan tinguis totes les peces, porta-me-les! Amb aquesta màquina especial les ajuntaré totes!"
+                        </p>
+                    </div>
+
+                    <!-- Imatge de la màquina futurista de l'Arale -->
+                    <div class="flex items-end justify-end pr-2 -mb-2">
+                        <div class="w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center machine-active">
+                            <img src="maquina.png" alt="Màquina especial del Dr. Slump" class="w-full h-full object-contain" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+                            <svg class="hidden w-full h-full" viewBox="0 0 120 120" fill="none">
+                                <circle cx="60" cy="10" r="6" fill="#EF4444" stroke="#0F172A" stroke-width="3"/>
+                                <line x1="60" y1="16" x2="60" y2="26" stroke="#0F172A" stroke-width="4"/>
+                                <rect x="30" y="26" width="60" height="76" rx="24" fill="#F8FAFC" stroke="#0F172A" stroke-width="4"/>
+                                <rect x="38" y="34" width="44" height="14" rx="6" fill="#1E293B"/>
+                                <text x="60" y="44" text-anchor="middle" fill="#FACC15" font-family="Bangers, sans-serif" font-size="11">ARALE</text>
+                                <rect x="40" y="54" width="40" height="22" rx="4" fill="#93C5FD" stroke="#0F172A" stroke-width="3"/>
+                                <rect x="38" y="82" width="28" height="12" rx="2" fill="#1E293B"/>
+                                <text x="52" y="91" text-anchor="middle" fill="#EF4444" font-family="Bangers, sans-serif" font-size="9">N'CHA!</text>
+                                <circle cx="76" cy="88" r="6" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.5"/>
+                                <path d="M22 106C22 98 44 98 44 106H22Z" fill="#3B82F6" stroke="#0F172A" stroke-width="3"/>
+                                <path d="M76 106C76 98 98 98 98 106H76Z" fill="#3B82F6" stroke="#0F172A" stroke-width="3"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Botó per passar a la següent vinyeta o començar el Capítol 1 -->
+            <button id="btn-story-next" type="button" class="comic-btn w-full py-3.5 px-6 bg-amber-300 hover:bg-amber-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
+                SEGÜENT VINYETA &gt;&gt;
+            </button>
         </section>
 
         <!-- ========================================== -->
@@ -498,7 +625,7 @@
     </main>
 
     <footer class="text-center py-3 font-comic-title text-sm tracking-widest text-slate-700">
-        AVENTURA A VILA DEL PINGÜÍ
+        CÒMIC MATEMÀTIC DE L'ONA · VILA DEL PINGÜÍ
     </footer>
 
     <script>
@@ -666,16 +793,61 @@
             }
         }
 
+        let currentStoryStep = 1;
+
+        function openStoryScreen() {
+            currentStoryStep = 1;
+            document.getElementById('screen-welcome').classList.add('hidden');
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('game-header').classList.add('hidden');
+            document.getElementById('screen-story').classList.remove('hidden');
+
+            document.getElementById('manga-panel-1').classList.remove('hidden');
+            document.getElementById('manga-panel-2').classList.add('hidden');
+            document.getElementById('manga-panel-3').classList.add('hidden');
+            document.getElementById('story-page-counter').textContent = 'VINYETA 1 / 3';
+
+            const btnNext = document.getElementById('btn-story-next');
+            btnNext.textContent = 'SEGÜENT VINYETA >>';
+            btnNext.className = 'comic-btn w-full py-3.5 px-6 bg-amber-300 hover:bg-amber-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer';
+        }
+
+        document.getElementById('btn-story-next').addEventListener('click', () => {
+            if (currentStoryStep === 1) {
+                currentStoryStep = 2;
+                const p2 = document.getElementById('manga-panel-2');
+                p2.classList.remove('hidden');
+                p2.classList.add('manga-panel-enter');
+                document.getElementById('story-page-counter').textContent = 'VINYETA 2 / 3';
+            } else if (currentStoryStep === 2) {
+                currentStoryStep = 3;
+                const p3 = document.getElementById('manga-panel-3');
+                p3.classList.remove('hidden');
+                p3.classList.add('manga-panel-enter');
+                document.getElementById('story-page-counter').textContent = 'VINYETA 3 / 3';
+
+                const btnNext = document.getElementById('btn-story-next');
+                btnNext.textContent = 'ENTRA AL CAPÍTOL 1!';
+                btnNext.className = 'comic-btn w-full py-3.5 px-6 bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer';
+            } else {
+                document.getElementById('screen-story').classList.add('hidden');
+                openGameScreen();
+            }
+        });
+
         document.getElementById('btn-main-action').addEventListener('click', () => {
             if (!userProgress.hasStarted) {
                 userProgress.hasStarted = true;
                 saveProgressToSupabase('INICI_AVENTURA');
+                openStoryScreen();
+            } else {
+                openGameScreen();
             }
-            openGameScreen();
         });
 
         document.getElementById('btn-home').addEventListener('click', () => {
             document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('screen-story').classList.add('hidden');
             document.getElementById('game-header').classList.add('hidden');
             document.getElementById('screen-welcome').classList.remove('hidden');
             updateWelcomeScreen();
@@ -848,33 +1020,6 @@
             if (fallbackSvg) fallbackSvg.style.display = 'none';
         };
         bgCheck.src = 'images.jpeg';
-
-        // Permet carregar les teves imatges locals a la vista prèvia per comprovar com queda
-        document.getElementById('input-local-avatar').addEventListener('change', (e) => {
-            const file = e.target.files[0];
-            if (!file) return;
-            const url = URL.createObjectURL(file);
-            
-            const imgWelcome = document.getElementById('arale-profile-img');
-            imgWelcome.src = url;
-            imgWelcome.style.display = 'block';
-            document.getElementById('arale-custom-svg').classList.add('hidden');
-
-            const imgGame = document.getElementById('arale-game-img');
-            imgGame.src = url;
-            imgGame.style.display = 'block';
-            document.getElementById('arale-game-svg').classList.add('hidden');
-        });
-
-        document.getElementById('input-local-bg').addEventListener('change', (e) => {
-            const file = e.target.files[0];
-            if (!file) return;
-            const url = URL.createObjectURL(file);
-            const bgContainer = document.querySelector('.manga-page-bg');
-            bgContainer.style.backgroundImage = `url('${url}')`;
-            const fallbackSvg = document.getElementById('manga-bg-fallback');
-            if (fallbackSvg) fallbackSvg.style.display = 'none';
-        });
     </script>
 </body>
 </html>
