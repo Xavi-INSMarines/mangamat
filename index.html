@@ -651,6 +651,30 @@
         </section>
 
         <!-- ========================================== -->
+        <!-- PANTALLA FINAL: LA MÀQUINA DEL DR. SLUMP   -->
+        <!-- ========================================== -->
+        <section id="screen-machine" class="hidden max-w-2xl w-full comic-box p-6 sm:p-8 bg-sky-50 text-center">
+            <div class="flex items-center justify-between border-b-4 border-slate-900 pb-2 mb-6 bg-white px-3 py-1.5 border-2">
+                <span class="bg-pink-500 text-white font-comic-title text-sm sm:text-base px-2.5 py-0.5 border-2 border-slate-900 -rotate-1">
+                    20 / 20 PECES RECOLLIDES!
+                </span>
+                <span class="font-comic-title text-sm sm:text-base text-slate-800 tracking-wider">
+                    LABORATORI DEL DR. SLUMP
+                </span>
+            </div>
+
+            <div class="bg-white border-4 border-slate-900 shadow-[6px_6px_0px_#0f172a] p-6 sm:p-8 mb-6 manga-screentone-bg flex flex-col items-center justify-center">
+                <div class="w-56 h-56 sm:w-72 sm:h-72 flex items-center justify-center machine-active">
+                    <img src="machine.png" alt="Màquina especial del Dr. Slump" class="w-full h-full object-contain drop-shadow-[4px_4px_0px_#0f172a]">
+                </div>
+            </div>
+
+            <button id="btn-machine-back-map" type="button" class="comic-btn w-full py-3.5 px-6 bg-white hover:bg-slate-100 text-slate-900 font-comic-title text-xl tracking-wider cursor-pointer">
+                &lt; TORNAR AL MAPA
+            </button>
+        </section>
+
+        <!-- ========================================== -->
         <!-- PANTALLA 2: VINYETA DEL CAPÍTOL ACTUAL     -->
         <!-- ========================================== -->
         <section id="screen-game" class="hidden max-w-2xl w-full comic-box p-5 sm:p-8">
@@ -866,26 +890,26 @@
 
         // Llista d'imatges d'avatar per a cada un dels 20 capítols
         const CHAPTER_AVATARS = [
-            "dr.slump3.png",   // Nivell 1
-            "gatchan.png",     // Nivell 2
-            "midori.png",      // Nivell 3
-            "donbe.png",       // Nivell 4
-            "soramada.png",    // Nivell 5
-            "police.png",    // Nivell 6
-            "suppaman.png",       // Nivell 7
-            "kinoko.png",      // Nivell 8
-            "akane.png",    // Nivell 9
-            "goku.png",   // Nivell 10
-            "buta.png",   // Nivell 11
-            "mashirito.png",        // Nivell 12
-            "caramelman7.png",      // Nivell 13
-            "parzan.png",      // Nivell 14
-            "norimaki.png",    // Nivell 15
-            "nikochanobotchaman.png",  // Nivell 16
-            "kurikinton.png", // Nivell 17
-            "chibil.png",      // Nivell 18
-            "cyborg.png",      // Nivell 19
-            "obotchaman.png"   // Nivell 20
+            "dr.slump3.png",          // Nivell 1
+            "gatchan.png",            // Nivell 2
+            "midori.png",             // Nivell 3
+            "donbe.png",              // Nivell 4
+            "soramada.png",           // Nivell 5
+            "police.png",             // Nivell 6
+            "suppaman.png",           // Nivell 7
+            "kinoko.png",             // Nivell 8
+            "akane.png",              // Nivell 9
+            "goku.png",               // Nivell 10
+            "buta.png",               // Nivell 11
+            "mashirito.png",          // Nivell 12
+            "caramelman7.png",        // Nivell 13
+            "parzan.png",             // Nivell 14
+            "norimaki.png",           // Nivell 15
+            "nikochanobotchaman.png", // Nivell 16
+            "kurikinton.png",         // Nivell 17
+            "chibil.png",             // Nivell 18
+            "cyborg.png",             // Nivell 19
+            "obotchaman.png"          // Nivell 20
         ];
 
         // Definició dels 20 capítols:
@@ -919,9 +943,9 @@
         // Coordenades exactes (en % d'amplada X i % d'alçada Y) que ressegueixen el sender real de 'mapa.png'
         // Des de baix a dalt (Capítol 1 a la caseta vermella -> Capítol 20 al laboratori rosa)
         const TRAIL_WAYPOINTS = [
-            { x: 40, y: 97 }, // 1. Inici baix (caseta vermella)
+            { x: 40, y: 97 },   // 1. Inici baix (caseta vermella)
             { x: 52, y: 91.2 }, // 2. Primera corba dreta
-            { x: 58, y: 84 }, // 3. Revolt dret
+            { x: 58, y: 84 },   // 3. Revolt dret
             { x: 30, y: 81.8 }, // 4. Cap al centre
             { x: 20, y: 72.5 }, // 5. Corba esquerra (palmera)
             { x: 25, y: 67.8 }, // 6. Revolt esquerre
@@ -938,14 +962,24 @@
             { x: 65, y: 25.0 }, // 17. Cap a la dreta
             { x: 25, y: 21.2 }, // 18. Revolt dret superior
             { x: 46, y: 14.2 }, // 19. Gir final cap al laboratori
-            { x: 64, y: 9 }  // 20. Entrada del laboratori rosa del Dr. Slump
+            { x: 64, y: 9 }     // 20. Entrada del laboratori rosa del Dr. Slump
         ];
 
         function hideAllMainScreens() {
             document.getElementById('screen-welcome').classList.add('hidden');
             document.getElementById('screen-story').classList.add('hidden');
             document.getElementById('screen-map').classList.add('hidden');
+            document.getElementById('screen-machine').classList.add('hidden');
             document.getElementById('screen-game').classList.add('hidden');
+        }
+
+        function openMachineScreen() {
+            hideAllMainScreens();
+            document.getElementById('screen-machine').classList.remove('hidden');
+            document.getElementById('game-header').classList.remove('hidden');
+            document.getElementById('btn-open-map').classList.remove('hidden');
+            document.getElementById('header-level').textContent = TOTAL_CHAPTERS;
+            document.getElementById('header-stars').textContent = userProgress.stars;
         }
 
         function openMapScreen() {
@@ -969,10 +1003,15 @@
 
             const activeCap = Math.min(TOTAL_CHAPTERS, unlockedLevel);
             const btnPlayCurrent = document.getElementById('btn-map-play-current');
-            btnPlayCurrent.textContent = unlockedLevel > TOTAL_CHAPTERS
-                ? "MANGA COMPLETAT! REPASSAR CAPÍTOL 20 >>"
-                : `ENTRAR AL CAPÍTOL ${activeCap} >>`;
-            btnPlayCurrent.onclick = () => openGameScreen(activeCap);
+            if (unlockedLevel > TOTAL_CHAPTERS) {
+                btnPlayCurrent.textContent = "Manga completat! El següent volum del manga és teu!";
+                btnPlayCurrent.className = "mt-4 comic-btn w-full py-3.5 px-6 bg-pink-500 hover:bg-pink-400 text-white font-comic-title text-xl sm:text-2xl tracking-wider cursor-pointer";
+                btnPlayCurrent.onclick = () => openMachineScreen();
+            } else {
+                btnPlayCurrent.textContent = `ENTRAR AL CAPÍTOL ${activeCap} >>`;
+                btnPlayCurrent.className = "mt-4 comic-btn w-full py-3.5 px-6 bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer";
+                btnPlayCurrent.onclick = () => openGameScreen(activeCap);
+            }
 
             // Només es mostren els capítols superats, l'actual i el següent tram misteriós (?)
             const maxVisibleLevel = Math.min(TOTAL_CHAPTERS, unlockedLevel + 1);
@@ -1219,6 +1258,10 @@
         }
 
         document.getElementById('btn-back-to-map-bottom').addEventListener('click', () => {
+            openMapScreen();
+        });
+
+        document.getElementById('btn-machine-back-map').addEventListener('click', () => {
             openMapScreen();
         });
 
