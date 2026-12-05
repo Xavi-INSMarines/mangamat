@@ -213,6 +213,53 @@
             animation: machineVibrate 0.35s ease-in-out infinite;
         }
 
+        /* Animació final de la màquina del Dr. Slump i la portada */
+        @keyframes pieceSwirlIntoMachine {
+            0% {
+                opacity: 0;
+                transform: translate(var(--start-x), var(--start-y)) scale(0.3) rotate(0deg);
+            }
+            20% {
+                opacity: 1;
+                transform: translate(var(--start-x), var(--start-y)) scale(1) rotate(var(--rot));
+            }
+            70% {
+                opacity: 1;
+                transform: translate(calc(var(--start-x) * 0.45), calc(var(--start-y) * 0.45)) scale(0.85) rotate(calc(var(--rot) * -1.5));
+            }
+            100% {
+                opacity: 0;
+                transform: translate(0px, 0px) scale(0.05) rotate(360deg);
+            }
+        }
+        .piece-cloud-item {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            margin-left: -22px;
+            margin-top: -22px;
+            width: 44px;
+            height: 44px;
+            animation: pieceSwirlIntoMachine 2.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+        @keyframes portadaEmerges {
+            0% {
+                opacity: 0;
+                transform: scale(0.08) rotate(-8deg);
+            }
+            65% {
+                opacity: 1;
+                transform: scale(1.06) rotate(2deg);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) rotate(0deg);
+            }
+        }
+        .portada-reveal-anim {
+            animation: portadaEmerges 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
         /* ==========================================
            ESTILS DEL MAPA DE CAMÍ DE NIVELLS
            ========================================== */
@@ -647,9 +694,21 @@
                 </span>
             </div>
 
-            <div class="bg-white border-4 border-slate-900 shadow-[6px_6px_0px_#0f172a] p-6 sm:p-8 mb-6 manga-screentone-bg flex flex-col items-center justify-center">
-                <div class="w-56 h-56 sm:w-72 sm:h-72 flex items-center justify-center machine-active">
+            <div class="relative bg-white border-4 border-slate-900 shadow-[6px_6px_0px_#0f172a] p-6 sm:p-8 mb-6 manga-screentone-bg flex flex-col items-center justify-center min-h-[340px] sm:min-h-[380px] overflow-hidden">
+                <!-- Núvol de les 20 peces que entren cap al centre de la màquina -->
+                <div id="machine-pieces-cloud" class="absolute inset-0 pointer-events-none z-20"></div>
+
+                <!-- Màquina del Dr. Slump -->
+                <div id="machine-sprite-wrapper" class="w-56 h-56 sm:w-72 sm:h-72 flex items-center justify-center machine-active transition-all duration-700 z-10">
                     <img src="machine.png" alt="Màquina especial del Dr. Slump" class="w-full h-full object-contain drop-shadow-[4px_4px_0px_#0f172a]">
+                </div>
+
+                <!-- Portada final del manga (portada.png) que emergeix en gran -->
+                <div id="machine-portada-reveal" class="hidden flex-col items-center justify-center z-30 transition-all duration-700 scale-0 opacity-0">
+                    <span class="inline-block bg-yellow-300 border-3 border-slate-900 shadow-[3px_3px_0px_#0f172a] font-comic-title text-lg sm:text-xl px-4 py-1 mb-3 -rotate-2 text-pink-600">
+                        MANGA COMPLETAT!
+                    </span>
+                    <img src="portada.png" alt="Portada del manga de l'Ona" class="w-64 sm:w-80 max-h-[340px] object-contain border-4 border-slate-900 shadow-[8px_8px_0px_#0f172a] bg-white rounded-xl">
                 </div>
             </div>
 
@@ -920,6 +979,89 @@
             "obotchaman.png"          // Nivell 20
         ];
 
+        const CHAPTER_CHARACTERS = [
+            {
+                name: "Dr. Senbei Norimaki",
+                speech: "«Soc el doctor Senbei Norimaki, el científic més brillant de Vila Pingüí! Estic treballant en un invent revolucionari, però alguna cosa ha sortit malament... Necessito la teva ajuda abans que tot exploti!»"
+            },
+            {
+                name: "Gatchan",
+                speech: "«Hoyo! Hoyo! Gatchan té molta gana! He trobat un munt de coses brillants per menjar, però no sé si són prou bones. M'ajudes? Si ho fas, potser compartiré alguna cosa amb tu!»"
+            },
+            {
+                name: "Midori",
+                speech: "«Hola! Necessito la teva ajuda. A l'escola de Vila Pingüí s'ha muntat un bon embolic i els meus alumnes no saben què fer. Confio en tu per posar una mica d'ordre!»"
+            },
+            {
+                name: "Donbe",
+                speech: "«Sóc en Donbe, la guineu màgica! Avui he decidit fer servir els meus poders per jugar una mica amb els habitants de Vila Pingüí. T'atreveixes a descobrir què tinc preparat?»"
+            },
+            {
+                name: "Soramame",
+                speech: "«Ei, company! A la barberia tenim un dia d'allò més mogut. Entre clients, tisores i pentinats impossibles, necessitem algú que ens doni un cop de mà. No ens deixis penjats!»"
+            },
+            {
+                name: "La policia",
+                speech: "«Atenció! Aquí la policia de Vila Pingüí! Tenim un cas molt estrany entre mans i necessitem un ajudant espavilat. Segueix les pistes i ajuda'ns a resoldre aquest misteri!»"
+            },
+            {
+                name: "Suppaman",
+                speech: "«Ha arribat Suppaman, el superheroi més gran de tots els temps! Bé... potser no tant com Superman! Necessito que m'ajudis a demostrar que soc un heroi de veritat. No expliquis a ningú els meus petits trucs!»"
+            },
+            {
+                name: "Kinoko",
+                speech: "«Hola! He sortit a passejar per Vila Pingüí i he trobat una cosa molt estranya. Sembla que algú ha preparat una sorpresa per a nosaltres. M'acompanyes a descobrir-la?»"
+            },
+            {
+                name: "Akane",
+                speech: "«Ei! Soc l'Akane! He sentit que ets força espavilat. A mi m'encanten les entremaliadures i les bromes, així que t'he preparat una sorpresa. A veure si ets capaç de sortir-te'n!»"
+            },
+            {
+                name: "Goku",
+                speech: "«Hola! Soc en Goku! Estic buscant les boles de drac per poder invocar en Shenron. Però sembla que hi ha algú que també les vol aconseguir... M'ajudes a trobar-les abans que caiguin en males mans?»"
+            },
+            {
+                name: "Buta",
+                speech: "«Oinc, oinc! Quina gana que tinc! Estava tranquil·lament fent les meves coses quan m'he trobat amb un problema ben gros. Necessito un amic que m'ajudi a sortir d'aquest embolic!»"
+            },
+            {
+                name: "Dr. Mashirito",
+                speech: "«Muahahaha! Soc el malvat doctor Mashirito! Aquesta vegada he preparat un pla infal·lible per derrotar l'Arale i demostrar que soc el científic més poderós del món! Si vols continuar, hauràs de superar les meves proves. Muahahaha!»"
+            },
+            {
+                name: "Caramelman 7",
+                speech: "«Soc el Caramelman 7, el robot més perillós creat pel doctor Mashirito! He rebut una ordre molt clara: impedir que continuïs avançant. No tens cap possibilitat contra la meva tecnologia!»"
+            },
+            {
+                name: "Parzan",
+                speech: "«Uga, uga! Soc en Parzan, el rei de la selva! He vingut de la jungla per demostrar que soc el més fort i espavilat. Si vols travessar el meu territori, primer hauràs de demostrar que estàs a la meva altura!»"
+            },
+            {
+                name: "Norimaki",
+                speech: "«Hola! Soc de la família Norimaki! A casa nostra sempre passen coses estranyes: invents que surten malament, robots que cobren vida i una nena que pot destruir muntanyes d'un sol cop! Ens ajudes a posar una mica d'ordre?»"
+            },
+            {
+                name: "Rei Nikochan",
+                speech: "«Sóc el gran rei Nikochan, governant d'un planeta molt llunyà! El meu ajudant i jo hem acabat en aquest planeta ridícul i necessitem trobar la manera de tornar a casa. Exigeixo la teva ajuda immediata!»"
+            },
+            {
+                name: "Kurikinton",
+                speech: "«He sentit parlar molt de les teves habilitats i he decidit posar-te a prova. No tothom està preparat per entrar al meu cercle de confiança. Demostra'm que ets digne de superar el meu desafiament!»"
+            },
+            {
+                name: "Chibil",
+                speech: "«Hola! Sembla que a Vila Pingüí hi ha alguna cosa que no acaba de quadrar... He descobert un petit misteri i necessito algú amb molta vista per ajudar-me a resoldre'l. T'hi apuntes?»"
+            },
+            {
+                name: "Cyborg",
+                speech: "«Sistema activat. Objectiu detectat: intrús a la zona restringida. Per continuar hauràs de superar el protocol de seguretat. Advertiment: no es garanteix l'èxit de la missió.»"
+            },
+            {
+                name: "Obotchaman",
+                speech: "«Hola! Soc l'Obotchaman! He vingut per ajudar tothom i fer que el món sigui un lloc millor. Però sembla que alguna cosa no funciona gaire bé a Vila Pingüí... Podem comptar amb tu per solucionar-ho?»"
+            }
+        ];
+
         // Configuració dels capítols de taules de multiplicar (50% de cada taula, prioritat nombres alts)
         const TABLE_LEVEL_CONFIGS = {
             1:  { tables: [3, 4], badgeLabel: "TAULES DEL 3 I DEL 4", speech: "Ona! Tens 2 minuts per resoldre 10 multiplicacions de les taules del 3 i del 4. Ànims!" },
@@ -949,16 +1091,18 @@
         const CHAPTERS_DATA = Array.from({ length: TOTAL_CHAPTERS }, (_, idx) => {
             const lvl = idx + 1;
             const avatarFile = CHAPTER_AVATARS[idx];
+            const charInfo = CHAPTER_CHARACTERS[idx];
             if (TABLE_LEVEL_CONFIGS[lvl]) {
                 const cfg = TABLE_LEVEL_CONFIGS[lvl];
                 return {
                     level: lvl,
                     title: `Capítol ${lvl}`,
+                    characterName: charInfo.name,
                     avatar: avatarFile,
                     status: "math_tables",
                     tables: cfg.tables,
                     badgeLabel: cfg.badgeLabel,
-                    speech: cfg.speech
+                    speech: charInfo.speech
                 };
             }
             if (VERTICAL_MULT_CONFIGS[lvl]) {
@@ -966,10 +1110,11 @@
                 return {
                     level: lvl,
                     title: `Capítol ${lvl}`,
+                    characterName: charInfo.name,
                     avatar: avatarFile,
                     status: "vertical_mult",
                     config: cfg,
-                    speech: cfg.speech
+                    speech: charInfo.speech
                 };
             }
             if (DIVISION_LEVEL_CONFIGS[lvl]) {
@@ -977,76 +1122,84 @@
                 return {
                     level: lvl,
                     title: `Capítol ${lvl}`,
+                    characterName: charInfo.name,
                     avatar: avatarFile,
                     status: "primary_division",
                     config: cfg,
-                    speech: cfg.speech
+                    speech: charInfo.speech
                 };
             }
             if (lvl === 10) {
                 return {
                     level: 10,
                     title: "Capítol 10",
+                    characterName: charInfo.name,
                     avatar: avatarFile,
                     status: "fractions_visual",
-                    speech: "Ona! Practiquem les fraccions: 5 per llegir el dibuix i 5 per dividir i pintar tu mateixa!"
+                    speech: charInfo.speech
                 };
             }
             if (lvl === 18) {
                 return {
                     level: 18,
                     title: "Capítol 18",
+                    characterName: charInfo.name,
                     avatar: avatarFile,
                     status: "fractions_compare",
-                    speech: "Ona! Compara aquestes 10 parelles de fraccions i tria el signe > o < correcte!"
+                    speech: charInfo.speech
                 };
             }
             if (lvl === 13) {
                 return {
                     level: 13,
                     title: "Capítol 13",
+                    characterName: charInfo.name,
                     avatar: avatarFile,
                     status: "combined_ops",
                     levelType: 13,
-                    speech: "Ona! Primer resol el parèntesi i després multiplica, baixant pas a pas en forma d'arbre!"
+                    speech: charInfo.speech
                 };
             }
             if (lvl === 17) {
                 return {
                     level: 17,
                     title: "Capítol 17",
+                    characterName: charInfo.name,
                     avatar: avatarFile,
                     status: "combined_ops",
                     levelType: 17,
-                    speech: "Recorda la jerarquia: 1r parèntesis, 2n multiplicacions i 3r sumes i restes d'esquerra a dreta!"
+                    speech: charInfo.speech
                 };
             }
             if (lvl === 19) {
                 return {
                     level: 19,
                     title: "Capítol 19",
+                    characterName: charInfo.name,
                     avatar: avatarFile,
                     status: "mixed_exam",
                     mixLevel: 19,
-                    speech: "Penúltim repte! Una mescla de multiplicacions, divisions, fraccions i operacions combinades!"
+                    speech: charInfo.speech
                 };
             }
             if (lvl === 20) {
                 return {
                     level: 20,
                     title: "Capítol 20",
+                    characterName: charInfo.name,
                     avatar: avatarFile,
                     status: "mixed_exam",
                     mixLevel: 20,
-                    speech: "CAPÍTOL FINAL! Supera aquesta gran mescla per aconseguir l'última peça del manga!"
+                    speech: charInfo.speech
                 };
             }
             return {
                 level: lvl,
                 title: `Capítol ${lvl}`,
+                characterName: charInfo.name,
                 avatar: avatarFile,
                 status: "empty",
-                speech: `Capítol ${lvl} preparat per rebre la seva missió!`
+                speech: charInfo.speech
             };
         });
 
@@ -1104,6 +1257,61 @@
             document.getElementById('btn-open-map').classList.remove('hidden');
             document.getElementById('header-level').textContent = TOTAL_CHAPTERS;
             updateCaquesUI();
+
+            const cloud = document.getElementById('machine-pieces-cloud');
+            const machineWrap = document.getElementById('machine-sprite-wrapper');
+            const portadaReveal = document.getElementById('machine-portada-reveal');
+            if (!cloud || !machineWrap || !portadaReveal) return;
+
+            // Reiniciem l'estat visual inicial
+            cloud.innerHTML = '';
+            machineWrap.classList.remove('hidden', 'opacity-0', 'scale-50');
+            portadaReveal.classList.add('hidden', 'scale-0', 'opacity-0');
+            portadaReveal.classList.remove('flex');
+
+            // 1. Formem el núvol de les 20 peces al voltant de la màquina
+            for (let i = 1; i <= TOTAL_CHAPTERS; i++) {
+                const angle = ((i - 1) / TOTAL_CHAPTERS) * Math.PI * 2;
+                const radiusX = 36 + (i % 3) * 6;
+                const radiusY = 34 + ((i + 1) % 3) * 6;
+                const startX = 50 + Math.cos(angle) * radiusX;
+                const startY = 50 + Math.sin(angle) * radiusY;
+                const rot = (i % 2 === 0 ? 1 : -1) * (10 + (i % 4) * 6);
+
+                const pieceEl = document.createElement('div');
+                pieceEl.style.left = `${startX}%`;
+                pieceEl.style.top = `${startY}%`;
+                pieceEl.style.transform = `translate(-50%, -50%) scale(1) rotate(${rot}deg)`;
+                pieceEl.style.transition = `left 1.15s cubic-bezier(0.4, 0, 0.2, 1) ${i * 35}ms, top 1.15s cubic-bezier(0.4, 0, 0.2, 1) ${i * 35}ms, transform 1.15s cubic-bezier(0.4, 0, 0.2, 1) ${i * 35}ms, opacity 0.4s ease ${950 + i * 35}ms`;
+                pieceEl.className = 'absolute w-11 h-11 sm:w-14 sm:h-14 bg-white border-2 border-slate-900 rounded-lg shadow-[2px_2px_0px_#0f172a] p-1 flex items-center justify-center';
+                pieceEl.innerHTML = `<img src="piece${i}.png" alt="Peça ${i}" class="w-full h-full object-contain" onerror="this.style.display='none'">`;
+                cloud.appendChild(pieceEl);
+            }
+
+            // 2. Després d'un breu instant perquè es vegi el núvol, totes les peces s'encongeixen i entren al centre de la màquina
+            setTimeout(() => {
+                cloud.querySelectorAll('div').forEach(el => {
+                    el.style.left = '50%';
+                    el.style.top = '50%';
+                    el.style.transform = 'translate(-50%, -50%) scale(0.08) rotate(360deg)';
+                    el.style.opacity = '0';
+                });
+            }, 450);
+
+            // 3. Un cop entren totes dins de machine.png, emergeix en gran portada.png
+            setTimeout(() => {
+                machineWrap.classList.add('opacity-0', 'scale-50');
+                setTimeout(() => {
+                    machineWrap.classList.add('hidden');
+                    cloud.innerHTML = '';
+                    portadaReveal.classList.remove('hidden');
+                    portadaReveal.classList.add('flex');
+                    requestAnimationFrame(() => {
+                        portadaReveal.classList.remove('scale-0', 'opacity-0');
+                        portadaReveal.classList.add('scale-100', 'opacity-100');
+                    });
+                }, 400);
+            }, 2250);
         }
 
         function openMapScreen() {
@@ -4765,7 +4973,7 @@
             const charImg = document.getElementById('chapter-character-img');
 
             if (actionsBar) actionsBar.classList.remove('hidden');
-            badgeTitle.textContent = `CAPÍTOL ${chapterNum} DE ${TOTAL_CHAPTERS}`;
+            badgeTitle.textContent = `CAPÍTOL ${chapterNum} DE ${TOTAL_CHAPTERS} · ${data.characterName.toUpperCase()}`;
             speech.textContent = data.speech;
             if (charImg) {
                 charImg.src = data.avatar;
