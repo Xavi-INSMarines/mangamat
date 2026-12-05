@@ -517,11 +517,6 @@
                 COMENÇAR L'AVENTURA!
             </button>
 
-            <!-- Botó temporal de desenvolupament per desbloquejar tots els nivells al mapa -->
-            <button id="btn-dev-unlock-all" type="button" class="mt-3 comic-btn w-full py-2.5 px-4 bg-sky-300 hover:bg-sky-200 text-slate-900 font-comic-title text-lg tracking-wider cursor-pointer">
-                [MODE PROVES] OBRIR TOTS ELS NIVELLS (1-20)
-            </button>
-
             <div class="mt-5">
                 <button id="btn-reset-progress" type="button" class="hidden text-xs font-bold text-slate-500 hover:text-rose-600 underline uppercase tracking-wider cursor-pointer">
                     Reiniciar aventura
@@ -1507,13 +1502,6 @@
             } else {
                 openMapScreen();
             }
-        });
-
-        document.getElementById('btn-dev-unlock-all').addEventListener('click', () => {
-            userProgress.hasStarted = true;
-            userProgress.currentLevel = TOTAL_CHAPTERS;
-            saveProgressToSupabase('DEV_UNLOCK_ALL');
-            openMapScreen();
         });
 
         document.getElementById('btn-home').addEventListener('click', () => {
