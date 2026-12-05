@@ -937,6 +937,15 @@
             15: { topDigits: 3, bottomDigits: 2, totalOps: 5, label: "MULTIPLICAR: 3 XIFRES × 2 XIFRES", speech: "Super repte! 3 xifres per 2 xifres: calcula les dues files i suma-les al final!" }
         };
 
+        // Configuració dels capítols de divisió clàssica de primària (sense decimals)
+        const DIVISION_LEVEL_CONFIGS = {
+            3:  { dividendDigits: 2, divisorDigits: 1, totalOps: 5, label: "DIVIDIR: 2 XIFRES ÷ 1 XIFRA", speech: "Ona! Fem 5 divisions amb la caixa en L. Marca les xifres del dividend, escriu el quocient i el residu!" },
+            6:  { dividendDigits: 3, divisorDigits: 1, totalOps: 5, label: "DIVIDIR: 3 XIFRES ÷ 1 XIFRA", speech: "Molt bé! Ara dividim 3 xifres entre 1 xifra baixant la xifra següent a cada pas!" },
+            8:  { dividendDigits: 4, divisorDigits: 1, totalOps: 5, label: "DIVIDIR: 4 XIFRES ÷ 1 XIFRA", speech: "Quin domini! 5 divisions de 4 xifres entre 1 xifra pas a pas!" },
+            11: { dividendDigits: 3, divisorDigits: 2, totalOps: 5, label: "DIVIDIR: 3 XIFRES ÷ 2 XIFRES", speech: "Divisions de 2 xifres al divisor! Fes servir la minicaixa per agafar desenes prestades i vigila de no passar-te!" },
+            16: { dividendDigits: 4, divisorDigits: 2, totalOps: 5, label: "DIVIDIR: 4 XIFRES ÷ 2 XIFRES", speech: "Super repte de divisió! 4 xifres entre 2 xifres amb la caixa i la minicaixa!" }
+        };
+
         const CHAPTERS_DATA = Array.from({ length: TOTAL_CHAPTERS }, (_, idx) => {
             const lvl = idx + 1;
             const avatarFile = CHAPTER_AVATARS[idx];
@@ -959,6 +968,17 @@
                     title: `Capítol ${lvl}`,
                     avatar: avatarFile,
                     status: "vertical_mult",
+                    config: cfg,
+                    speech: cfg.speech
+                };
+            }
+            if (DIVISION_LEVEL_CONFIGS[lvl]) {
+                const cfg = DIVISION_LEVEL_CONFIGS[lvl];
+                return {
+                    level: lvl,
+                    title: `Capítol ${lvl}`,
+                    avatar: avatarFile,
+                    status: "primary_division",
                     config: cfg,
                     speech: cfg.speech
                 };
@@ -1067,6 +1087,19 @@
             correctCount: 0,
             levelErrors: 0,
             isLocked: false
+        };
+
+        // ==========================================
+        // 2D. ESTAT DE DIVISIÓ CLÀSSICA DE PRIMÀRIA (CAP. 3, 6, 8, 11, 16)
+        // ==========================================
+        let activeDivision = {
+            config: { dividendDigits: 2, divisorDigits: 1, totalOps: 5, label: "" },
+            operations: [],
+            currentIndex: 0,
+            correctCount: 0,
+            levelErrors: 0,
+            isLocked: false,
+            state: null
         };
 
         function stopQuizTimer() {
@@ -1322,710 +1355,215 @@
         });
 
         // ==========================================
-        // 3A. TAULES DE MULTIPLICAR (CAP. 1, 4, 7, 14)
+        // 3E. DIVISIÓ CLÀSSICA DE PRIMÀRIA (CAP. 3, 6, 8, 11, 16)
         // ==========================================
-        function pickWeightedFactor() {
-            // Factors del 2 al 10 (mai 1), prioritzant nombres alts (6, 7, 8, 9, 10)
-            const pool = [
-                2,
-                3, 3,
-                4, 4,
-                5, 5,
-                6, 6, 6, 6,
-                7, 7, 7, 7, 7,
-                8, 8, 8, 8, 8,
-                9, 9, 9, 9, 9,
-                10, 10, 10
-            ];
-            return pool[Math.floor(Math.random() * pool.length)];
-        }
+        function buildDivisionSimulation(dividend, divisor) {
+            const divStr = String(dividend);
+            const digits = divStr.split('').map(Number);
+            const steps = [];
 
-        function createSingleTableQuestion(tableNum, excludeKey = null) {
-            let factor = pickWeightedFactor();
-            let askMissingFactor = Math.random() < 0.45;
-            let key = `${tableNum}x${factor}_${askMissingFactor ? 'M' : 'R'}`;
-            let guard = 0;
-
-            while (key === excludeKey && guard < 25) {
-                guard++;
-                factor = pickWeightedFactor();
-                askMissingFactor = Math.random() < 0.45;
-                key = `${tableNum}x${factor}_${askMissingFactor ? 'M' : 'R'}`;
+            // Selecció inicial de xifres del dividend que formin un nombre >= divisor
+            let initialTakeCount = 1;
+            let currentVal = digits[0];
+            while (currentVal < divisor && initialTakeCount < digits.length) {
+                currentVal = currentVal * 10 + digits[initialTakeCount];
+                initialTakeCount++;
             }
 
-            const product = tableNum * factor;
+            let idx = initialTakeCount - 1;
+            let rowIdx = 0;
+
+            while (true) {
+                const qDigit = Math.floor(currentVal / divisor);
+                const rem = currentVal % divisor;
+                const remStr = String(rem);
+                const hasNextDigit = idx + 1 < digits.length;
+                const nextDigit = hasNextDigit ? digits[idx + 1] : null;
+                const nextVal = hasNextDigit ? rem * 10 + nextDigit : null;
+
+                // Per a divisors de 2 xifres: càlcul de la minicaixa (desenes prestades)
+                let minicaixa = 0;
+                let unitsRem = rem;
+                let tensRem = 0;
+                if (divisor >= 10) {
+                    const unitsDiv = divisor % 10;
+                    const lastDigitCur = currentVal % 10;
+                    const prodUnits = qDigit * unitsDiv;
+                    while (minicaixa * 10 + lastDigitCur < prodUnits) {
+                        minicaixa++;
+                    }
+                    unitsRem = (minicaixa * 10 + lastDigitCur) - prodUnits;
+                    tensRem = Math.floor(rem / 10);
+                }
+
+                steps.push({
+                    stepIdx: steps.length,
+                    rowIdx,
+                    endCol: idx,
+                    currentVal,
+                    qDigit,
+                    rem,
+                    remStr,
+                    minicaixa,
+                    unitsRem,
+                    tensRem,
+                    hasNextDigit,
+                    nextDigit,
+                    nextCol: hasNextDigit ? idx + 1 : null,
+                    nextVal
+                });
+
+                if (!hasNextDigit) break;
+                idx++;
+                rowIdx++;
+                currentVal = nextVal;
+            }
+
             return {
-                tableNum,
-                factor,
-                product,
-                askMissingFactor,
-                answer: askMissingFactor ? factor : product,
-                key
+                dividend,
+                divisor,
+                divStr,
+                digits,
+                initialTakeCount,
+                steps,
+                quotient: Math.floor(dividend / divisor),
+                remainder: dividend % divisor
             };
         }
 
-        function generateTablesQuestions(tables) {
-            const [tA, tB] = tables;
-            const list = [];
-            const usedKeys = new Set();
-
-            // Exactament 50% de cada taula (5 preguntes de tA i 5 de tB)
-            [tA, tB].forEach(tbl => {
-                let count = 0;
-                while (count < 5) {
-                    const q = createSingleTableQuestion(tbl);
-                    if (!usedKeys.has(q.key)) {
-                        usedKeys.add(q.key);
-                        list.push(q);
-                        count++;
-                    }
-                }
-            });
-
-            // Barrejar aleatòriament
-            for (let i = list.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [list[i], list[j]] = [list[j], list[i]];
-            }
-            return list;
-        }
-
-        function formatSecondsToMMSS(sec) {
-            const s = Math.max(0, sec);
-            const mins = Math.floor(s / 60);
-            const rem = s % 60;
-            return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-        }
-
-        function initChapterMathTablesGame(tables = [3, 4], badgeLabel = "TAULES DEL 3 I DEL 4") {
-            stopQuizTimer();
-
-            activeQuiz = {
-                tables,
-                badgeLabel,
-                questions: generateTablesQuestions(tables),
-                currentIndex: 0,
-                currentInput: "",
-                correctCount: 0,
-                levelErrors: 0,
-                timeLeft: 120,
-                timerId: null,
-                isLocked: false
-            };
-
-            const container = document.getElementById('chapter-dynamic-content');
-            container.innerHTML = `
-                <div class="bg-amber-50 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-3.5 sm:p-5 relative overflow-hidden">
-                    <!-- Barra superior: Taules, Progrés i Rellotge de 2 minuts -->
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 bg-white border-3 border-slate-900 px-3 py-2 shadow-[3px_3px_0px_#0f172a]">
-                        <span class="bg-pink-500 text-white font-comic-title text-xs sm:text-base px-2.5 py-0.5 border-2 border-slate-900">
-                            ${badgeLabel}
-                        </span>
-                        <span id="quiz-progress-label" class="font-math-digits text-lg sm:text-xl text-slate-900">
-                            1 / 10
-                        </span>
-                        <span id="quiz-timer-box" class="bg-yellow-300 border-2 border-slate-900 font-math-digits text-lg sm:text-xl px-2.5 py-0.5 text-slate-900">
-                            02:00
-                        </span>
-                    </div>
-
-                    <!-- 10 punts de progrés -->
-                    <div class="grid grid-cols-10 gap-1 sm:gap-1.5 mb-3.5">
-                        ${Array.from({ length: 10 }, (_, i) => `
-                            <div id="quiz-dot-${i}" class="h-3 border-2 border-slate-900 bg-white transition-colors"></div>
-                        `).join('')}
-                    </div>
-
-                    <!-- Vinyeta de l'operació -->
-                    <div id="quiz-question-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] py-5 px-4 mb-3.5 text-center relative min-h-[116px] flex items-center justify-center">
-                        <div id="quiz-equation-display" class="font-math-digits text-4xl sm:text-5xl text-slate-900 tracking-wide flex items-center justify-center gap-2 sm:gap-3">
-                            <!-- Es pinta dinàmicament -->
-                        </div>
-
-                        <!-- Pop-up visual petit de ncha.png o caca.png -->
-                        <div id="quiz-feedback-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center z-30">
-                            <div class="bg-white/95 border-3 border-slate-900 shadow-[4px_4px_0px_#0f172a] rounded-2xl p-2 flex flex-col items-center">
-                                <img id="quiz-feedback-img" src="ncha.png" alt="Resultat" class="w-16 h-16 sm:w-20 sm:h-20 object-contain">
-                                <span id="quiz-feedback-label" class="font-comic-title text-base sm:text-lg mt-0.5 text-slate-900"></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Teclat numèric del 0 al 9 + Esborrar + Comprovar -->
-                    <div id="quiz-numpad-area" class="max-w-sm mx-auto">
-                        <div class="grid grid-cols-5 gap-2 mb-2.5">
-                            ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(num => `
-                                <button 
-                                    type="button" 
-                                    data-numpad-digit="${num}"
-                                    class="comic-btn bg-white hover:bg-yellow-200 active:bg-yellow-300 text-slate-900 font-math-digits text-2xl sm:text-3xl py-2.5 cursor-pointer"
-                                >
-                                    ${num}
-                                </button>
-                            `).join('')}
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-2.5">
-                            <button 
-                                id="btn-quiz-clear" 
-                                type="button" 
-                                class="comic-btn bg-rose-200 hover:bg-rose-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2.5 cursor-pointer"
-                            >
-                                &lt;- ESBORRAR
-                            </button>
-                            <button 
-                                id="btn-quiz-check" 
-                                type="button" 
-                                class="comic-btn bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2.5 cursor-pointer"
-                            >
-                                COMPROVAR!
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            `;
-
-            container.querySelectorAll('button[data-numpad-digit]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    handleNumpadDigit(btn.dataset.numpadDigit);
-                });
-            });
-
-            document.getElementById('btn-quiz-clear').addEventListener('click', handleNumpadBackspace);
-            document.getElementById('btn-quiz-check').addEventListener('click', handleQuizCheckAnswer);
-
-            renderCurrentQuizQuestion();
-
-            activeQuiz.timerId = setInterval(() => {
-                activeQuiz.timeLeft--;
-                const timerBox = document.getElementById('quiz-timer-box');
-                if (timerBox) {
-                    timerBox.textContent = formatSecondsToMMSS(activeQuiz.timeLeft);
-                    if (activeQuiz.timeLeft <= 20) {
-                        timerBox.classList.remove('bg-yellow-300', 'text-slate-900');
-                        timerBox.classList.add('bg-rose-500', 'text-white');
-                    }
-                }
-                if (activeQuiz.timeLeft <= 0) {
-                    stopQuizTimer();
-                    finishQuizTimeUp();
-                }
-            }, 1000);
-        }
-
-        function renderCurrentQuizQuestion() {
-            const q = activeQuiz.questions[activeQuiz.currentIndex];
-            if (!q) return;
-
-            document.getElementById('quiz-progress-label').textContent = `${activeQuiz.currentIndex + 1} / 10`;
-
-            for (let i = 0; i < 10; i++) {
-                const dot = document.getElementById(`quiz-dot-${i}`);
-                if (!dot) continue;
-                if (i === activeQuiz.currentIndex) {
-                    dot.classList.add('ring-2', 'ring-pink-500');
-                } else {
-                    dot.classList.remove('ring-2', 'ring-pink-500');
-                }
-            }
-
-            const eqDisplay = document.getElementById('quiz-equation-display');
-            if (!eqDisplay) return;
-
-            const inputBoxHtml = `
-                <span class="inline-flex items-center justify-center min-w-[76px] sm:min-w-[88px] h-14 sm:h-16 px-3 bg-yellow-200 border-4 border-pink-600 rounded-xl text-pink-700 shadow-[3px_3px_0px_#0f172a]">
-                    ${activeQuiz.currentInput !== "" ? activeQuiz.currentInput : "?"}
-                </span>
-            `;
-
-            if (q.askMissingFactor) {
-                eqDisplay.innerHTML = `
-                    <span>${q.tableNum}</span>
-                    <span class="text-pink-600">×</span>
-                    ${inputBoxHtml}
-                    <span>=</span>
-                    <span>${q.product}</span>
-                `;
-            } else {
-                eqDisplay.innerHTML = `
-                    <span>${q.tableNum}</span>
-                    <span class="text-pink-600">×</span>
-                    <span>${q.factor}</span>
-                    <span>=</span>
-                    ${inputBoxHtml}
-                `;
-            }
-        }
-
-        function handleNumpadDigit(digit) {
-            if (activeQuiz.isLocked) return;
-            if (activeQuiz.currentInput.length >= 3) return;
-            activeQuiz.currentInput += String(digit);
-            renderCurrentQuizQuestion();
-        }
-
-        function handleNumpadBackspace() {
-            if (activeQuiz.isLocked) return;
-            activeQuiz.currentInput = activeQuiz.currentInput.slice(0, -1);
-            renderCurrentQuizQuestion();
-        }
-
-        function showQuizStickerFeedback(isCorrect, onDone) {
-            const overlay = document.getElementById('quiz-feedback-overlay');
-            const img = document.getElementById('quiz-feedback-img');
-            const label = document.getElementById('quiz-feedback-label');
-            const card = document.getElementById('quiz-question-card');
-
-            if (!overlay || !img || !label) {
-                if (onDone) onDone();
-                return;
-            }
-
-            img.src = isCorrect ? 'ncha.png' : 'caca.png';
-            label.textContent = isCorrect ? "N'CHA!" : "CACA!";
-            label.className = `font-comic-title text-base sm:text-lg mt-0.5 ${isCorrect ? 'text-emerald-600' : 'text-rose-600'}`;
-
-            overlay.classList.remove('hidden');
-            overlay.classList.remove('feedback-sticker-anim');
-            void overlay.offsetWidth;
-            overlay.classList.add('feedback-sticker-anim');
-
-            if (!isCorrect && card) {
-                card.classList.remove('comic-shake');
-                void card.offsetWidth;
-                card.classList.add('comic-shake');
-            }
-
-            setTimeout(() => {
-                overlay.classList.add('hidden');
-                overlay.classList.remove('feedback-sticker-anim');
-                if (onDone) onDone();
-            }, 900);
-        }
-
-        function handleQuizCheckAnswer() {
-            if (activeQuiz.isLocked) return;
-            if (activeQuiz.currentInput === "") {
-                document.getElementById('arale-speech').textContent = "Escriu un número amb el teclat abans de comprovar!";
-                return;
-            }
-
-            const q = activeQuiz.questions[activeQuiz.currentIndex];
-            if (!q) return;
-
-            activeQuiz.isLocked = true;
-            const userVal = parseInt(activeQuiz.currentInput, 10);
-            const isCorrect = userVal === q.answer;
-            const dot = document.getElementById(`quiz-dot-${activeQuiz.currentIndex}`);
-
-            if (isCorrect) {
-                activeQuiz.correctCount++;
-                if (dot) {
-                    dot.classList.remove('bg-white', 'bg-rose-400', 'ring-2', 'ring-pink-500');
-                    dot.classList.add('bg-emerald-400');
-                }
-                document.getElementById('arale-speech').textContent = "N'cha! Molt ben fet, Ona!";
-
-                showQuizStickerFeedback(true, () => {
-                    activeQuiz.currentIndex++;
-                    activeQuiz.currentInput = "";
-                    activeQuiz.isLocked = false;
-
-                    if (activeQuiz.currentIndex >= activeQuiz.questions.length) {
-                        stopQuizTimer();
-                        finishQuizCompleted();
-                    } else {
-                        renderCurrentQuizQuestion();
-                    }
-                });
-            } else {
-                activeQuiz.levelErrors++;
-                userProgress.caques += 1;
-                updateCaquesUI();
-                saveProgressToSupabase(`ERRADA_CACA_CAP_${selectedPlayChapter}`);
-
-                if (dot) {
-                    dot.classList.remove('bg-white');
-                    dot.classList.add('bg-rose-400');
-                }
-                document.getElementById('arale-speech').textContent = `Ui! ${q.tableNum} × ${q.factor} = ${q.product}. Prova aquesta altra!`;
-
-                showQuizStickerFeedback(false, () => {
-                    if (activeQuiz.levelErrors >= 3) {
-                        stopQuizTimer();
-                        finishQuizTooManyCaques();
-                        return;
-                    }
-                    // Substituïm per una pregunta similar de la mateixa taula
-                    const replacement = createSingleTableQuestion(q.tableNum, q.key);
-                    activeQuiz.questions[activeQuiz.currentIndex] = replacement;
-                    activeQuiz.currentInput = "";
-                    activeQuiz.isLocked = false;
-                    if (dot) {
-                        dot.classList.remove('bg-rose-400');
-                        dot.classList.add('bg-white');
-                    }
-                    renderCurrentQuizQuestion();
-                });
-            }
-        }
-
-        function finishQuizTimeUp() {
-            activeQuiz.isLocked = true;
-            const container = document.getElementById('chapter-dynamic-content');
-            const speech = document.getElementById('arale-speech');
-            document.getElementById('btn-complete-chapter').classList.add('hidden');
-            speech.textContent = "S'ha acabat el temps de 2 minuts! Torna a començar el nivell, Ona!";
-
-            container.innerHTML = `
-                <div class="bg-amber-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
-                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
-                        <span class="inline-block bg-rose-500 text-white border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 -rotate-1">
-                            TEMPS ESGOTAT!
-                        </span>
-                        <p class="text-slate-900 font-bold text-lg mb-4">
-                            Has aconseguit <span class="text-emerald-600 font-math-digits">${activeQuiz.correctCount} / 10</span> encerts. Torna-ho a intentar des del principi!
-                        </p>
-                        <button id="btn-quiz-retry-time" type="button" class="comic-btn w-full py-3 px-5 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
-                            TORNAR A COMENÇAR EL NIVELL!
-                        </button>
-                    </div>
-                </div>
-            `;
-            document.getElementById('btn-quiz-retry-time').addEventListener('click', () => {
-                initChapterMathTablesGame(activeQuiz.tables, activeQuiz.badgeLabel);
-            });
-        }
-
-        function finishQuizTooManyCaques() {
-            activeQuiz.isLocked = true;
-            const container = document.getElementById('chapter-dynamic-content');
-            const speech = document.getElementById('arale-speech');
-            document.getElementById('btn-complete-chapter').classList.add('hidden');
-            speech.textContent = "S'han acumulat 3 caques en aquest nivell! Has de tornar a començar.";
-
-            container.innerHTML = `
-                <div class="bg-rose-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
-                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
-                        <div class="flex justify-center mb-3">
-                            <img src="caca.png" alt="3 caques" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
-                        </div>
-                        <span class="inline-block bg-rose-500 text-white border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 rotate-1">
-                            3 CAQUES ACUMULADES!
-                        </span>
-                        <p class="text-slate-900 font-bold text-lg mb-4">
-                            Has fet 3 caques en aquest nivell. Cal tornar a començar el nivell!
-                        </p>
-                        <button id="btn-quiz-retry-caques" type="button" class="comic-btn w-full py-3 px-5 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
-                            TORNAR A COMENÇAR EL NIVELL!
-                        </button>
-                    </div>
-                </div>
-            `;
-            document.getElementById('btn-quiz-retry-caques').addEventListener('click', () => {
-                initChapterMathTablesGame(activeQuiz.tables, activeQuiz.badgeLabel);
-            });
-        }
-
-        function finishQuizCompleted() {
-            const container = document.getElementById('chapter-dynamic-content');
-            const speech = document.getElementById('arale-speech');
-            const actionsBar = document.getElementById('chapter-actions-bar');
-            document.getElementById('btn-complete-chapter').classList.add('hidden');
-            if (actionsBar) actionsBar.classList.add('hidden');
-
-            speech.textContent = "Fantàstic, Ona! 10 encerts (N'cha) i menys de 3 caques. Aconsegueix la teva peça del manga!";
-
-            container.innerHTML = `
-                <div class="bg-emerald-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
-                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
-                        <div class="flex justify-center mb-3">
-                            <img src="ncha.png" alt="Superat" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
-                        </div>
-                        <span class="inline-block bg-yellow-300 border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 -rotate-1">
-                            RECOMPTE COMPLETAT!
-                        </span>
-                        <p class="text-slate-900 font-bold text-lg sm:text-xl mb-2">
-                            Encerts (N'cha): <span class="text-emerald-600 font-math-digits">${activeQuiz.correctCount} / 10</span>
-                        </p>
-                        <p class="text-slate-700 font-bold text-base mb-4">
-                            Caques en aquest nivell: <span class="text-pink-600 font-math-digits">${activeQuiz.levelErrors}</span>
-                        </p>
-                        <button id="btn-quiz-get-piece" type="button" class="comic-btn w-full py-3.5 px-5 bg-pink-500 hover:bg-pink-400 text-white font-comic-title text-2xl tracking-wider cursor-pointer">
-                            ACONSEGUIR PEÇA DEL MANGA!
-                        </button>
-                    </div>
-                </div>
-            `;
-
-            document.getElementById('btn-quiz-get-piece').addEventListener('click', () => {
-                const pieceNum = pickMangaPieceForLevel(selectedPlayChapter);
-                if (!userProgress.collectedPieces.includes(pieceNum)) {
-                    userProgress.collectedPieces.push(pieceNum);
-                }
-                if (selectedPlayChapter >= userProgress.currentLevel && userProgress.currentLevel <= TOTAL_CHAPTERS) {
-                    lastAnimatedFromLevel = selectedPlayChapter;
-                    userProgress.currentLevel = selectedPlayChapter + 1;
-                }
-                saveProgressToSupabase(`PECA_${pieceNum}_ACONSEGUIDA`);
-                showTemporaryMangaPieceAndReturnMap(pieceNum);
-            });
-        }
-
-        // ==========================================
-        // 3B. MULTIPLICACIÓ VERTICAL ESTIL PRIMÀRIA (CAP. 2, 5, 9, 12, 15)
-        // ==========================================
-        function randomIntWithDigits(digits) {
-            if (digits === 1) return Math.floor(Math.random() * 8) + 2; // 2..9
-            const min = Math.pow(10, digits - 1);
-            const max = Math.pow(10, digits) - 1;
-            return Math.floor(Math.random() * (max - min + 1)) + min;
-        }
-
-        function createSingleVerticalMultOp(config, excludeKey = null) {
-            const { topDigits, bottomDigits } = config;
-            let topNum = randomIntWithDigits(topDigits);
-            let bottomNum = randomIntWithDigits(bottomDigits);
-
-            // Assegurem que almenys tingui alguna portada perquè practiqui la casella "Porte"
+        function createRandomDivisionOp(config, excludeKey = null) {
+            const { dividendDigits, divisorDigits } = config;
+            let dividend = 25;
+            let divisor = 3;
             let guard = 0;
-            while (guard < 30) {
+
+            while (guard < 60) {
                 guard++;
-                topNum = randomIntWithDigits(topDigits);
-                bottomNum = randomIntWithDigits(bottomDigits);
-                const key = `${topNum}x${bottomNum}`;
+                if (divisorDigits === 1) {
+                    divisor = Math.floor(Math.random() * 8) + 2; // 2..9
+                } else {
+                    divisor = Math.floor(Math.random() * 88) + 12; // 12..99
+                }
+
+                const minDiv = Math.pow(10, dividendDigits - 1);
+                const maxDiv = Math.pow(10, dividendDigits) - 1;
+                dividend = Math.floor(Math.random() * (maxDiv - minDiv + 1)) + minDiv;
+
+                if (dividend <= divisor) continue;
+                const key = `${dividend}/${divisor}`;
                 if (key === excludeKey) continue;
 
-                const onesTop = topNum % 10;
-                const onesBot = bottomNum % 10;
-                if (onesTop * onesBot >= 10) break;
-            }
-
-            const topStr = String(topNum);
-            const botStr = String(bottomNum);
-            const tDigits = topStr.split('').map(Number); // esquerra -> dreta
-            const bDigits = botStr.split('').map(Number); // esquerra -> dreta
-
-            if (bottomDigits === 1) {
-                const mult = bDigits[0];
-                const product = topNum * mult;
-                const prodStr = String(product);
-                const totalCols = Math.max(topDigits + 1, prodStr.length);
-                const paddedProd = prodStr.padStart(totalCols, '0').split('');
-
-                // Calculem les portades de dreta a esquerra
-                // carries[colIndex] = portada que arriba a la columna colIndex (de 0 a totalCols-1)
-                const carries = Array(totalCols).fill(0);
-                let carry = 0;
-                for (let idxFromRight = 0; idxFromRight < topDigits; idxFromRight++) {
-                    const topD = tDigits[topDigits - 1 - idxFromRight];
-                    const stepSum = topD * mult + carry;
-                    carry = Math.floor(stepSum / 10);
-                    const targetCol = totalCols - 2 - idxFromRight;
-                    if (targetCol >= 0) {
-                        carries[targetCol] = carry;
-                    }
+                // Al nivell 3 (2÷1), ens assegurem que hi hagi casos on la primera xifra sigui menor que el divisor (ex: 25 ÷ 3)
+                if (dividendDigits === 2 && divisorDigits === 1 && guard < 25) {
+                    if (Math.floor(dividend / 10) >= divisor) continue;
                 }
-
-                // Ordre natural d'escriptura per a una nena: de dreta a esquerra (resultat i portada)
-                const fieldOrder = [];
-                for (let idxFromRight = 0; idxFromRight < totalCols; idxFromRight++) {
-                    const col = totalCols - 1 - idxFromRight;
-                    if (col === 0 && prodStr.length < totalCols) continue;
-                    fieldOrder.push(`r_${col}`);
-                    // Si aquesta columna genera portada cap a col - 1
-                    if (col - 1 >= 0 && carries[col - 1] > 0) {
-                        fieldOrder.push(`c1_${col - 1}`);
-                    }
-                }
-
-                return {
-                    mode: 'single',
-                    topNum,
-                    bottomNum,
-                    tDigits,
-                    bDigits,
-                    product,
-                    prodStr,
-                    paddedProd,
-                    totalCols,
-                    carries,
-                    fieldOrder,
-                    key: `${topNum}x${bottomNum}`
-                };
+                break;
             }
 
-            // Multiplicació de 2 xifres a baix (Capítols 12 i 15)
-            const unitsBot = bDigits[1];
-            const tensBot = bDigits[0];
-            const partial1 = topNum * unitsBot;
-            const partial2 = topNum * tensBot; // sense el zero final
-            const product = topNum * bottomNum;
-
-            const p1Str = String(partial1);
-            const p2Str = String(partial2);
-            const prodStr = String(product);
-            const totalCols = Math.max(topDigits + 2, prodStr.length);
-
-            const paddedP1 = p1Str.padStart(totalCols, '0').split('');
-            // La segona fila va desplaçada una columna a l'esquerra (posició de les desenes)
-            const paddedP2 = (p2Str + '0').padStart(totalCols, '0').split('');
-            const paddedProd = prodStr.padStart(totalCols, '0').split('');
-
-            // Portades de les unitats (c1) sobre les columnes
-            const carries1 = Array(totalCols).fill(0);
-            let c1 = 0;
-            for (let i = 0; i < topDigits; i++) {
-                const d = tDigits[topDigits - 1 - i];
-                const s = d * unitsBot + c1;
-                c1 = Math.floor(s / 10);
-                const targetCol = totalCols - 2 - i;
-                if (targetCol >= 0) carries1[targetCol] = c1;
-            }
-
-            // Portades de les desenes (c2) sobre les columnes (desplaçades 1 a l'esquerra)
-            const carries2 = Array(totalCols).fill(0);
-            let c2 = 0;
-            for (let i = 0; i < topDigits; i++) {
-                const d = tDigits[topDigits - 1 - i];
-                const s = d * tensBot + c2;
-                c2 = Math.floor(s / 10);
-                const targetCol = totalCols - 3 - i;
-                if (targetCol >= 0) carries2[targetCol] = c2;
-            }
-
-            const fieldOrder = [];
-            // 1) Primera fila (unitats)
-            for (let idxFromRight = 0; idxFromRight < p1Str.length; idxFromRight++) {
-                const col = totalCols - 1 - idxFromRight;
-                fieldOrder.push(`p1_${col}`);
-                if (col - 1 >= 0 && carries1[col - 1] > 0) {
-                    fieldOrder.push(`c1_${col - 1}`);
-                }
-            }
-            // 2) Segona fila (desenes, de dreta a esquerra des de totalCols - 2)
-            for (let idxFromRight = 0; idxFromRight < p2Str.length; idxFromRight++) {
-                const col = totalCols - 2 - idxFromRight;
-                fieldOrder.push(`p2_${col}`);
-                if (col - 1 >= 0 && carries2[col - 1] > 0) {
-                    fieldOrder.push(`c2_${col - 1}`);
-                }
-            }
-            // 3) Suma final de columnes
-            for (let idxFromRight = 0; idxFromRight < prodStr.length; idxFromRight++) {
-                const col = totalCols - 1 - idxFromRight;
-                fieldOrder.push(`sum_${col}`);
-            }
-
-            return {
-                mode: 'double',
-                topNum,
-                bottomNum,
-                tDigits,
-                bDigits,
-                unitsBot,
-                tensBot,
-                partial1,
-                partial2,
-                product,
-                p1Str,
-                p2Str,
-                prodStr,
-                paddedP1,
-                paddedP2,
-                paddedProd,
-                totalCols,
-                carries1,
-                carries2,
-                fieldOrder,
-                key: `${topNum}x${bottomNum}`
-            };
+            return buildDivisionSimulation(dividend, divisor);
         }
 
-        function generateVerticalMultOperations(config) {
+        function generateDivisionOperations(config) {
             const ops = [];
             const used = new Set();
             while (ops.length < config.totalOps) {
-                const op = createSingleVerticalMultOp(config);
-                if (!used.has(op.key)) {
-                    used.add(op.key);
+                const op = createRandomDivisionOp(config);
+                const key = `${op.dividend}/${op.divisor}`;
+                if (!used.has(key)) {
+                    used.add(key);
                     ops.push(op);
                 }
             }
             return ops;
         }
 
-        function initVerticalMultiplicationGame(config) {
+        function initPrimaryDivisionGame(config) {
             stopQuizTimer();
-            const operations = generateVerticalMultOperations(config);
-            const firstOp = operations[0];
+            const operations = generateDivisionOperations(config);
 
-            activeVerticalMult = {
+            activeDivision = {
                 config,
                 operations,
                 currentIndex: 0,
-                activeField: firstOp.fieldOrder[0] || '',
-                fieldOrder: firstOp.fieldOrder,
-                values: {},
                 correctCount: 0,
                 levelErrors: 0,
                 isLocked: false,
-                showingExplanation: false
+                state: null
             };
 
             const container = document.getElementById('chapter-dynamic-content');
+            const isTwoDigitDivisor = config.divisorDigits === 2;
+
             container.innerHTML = `
                 <div class="bg-amber-50 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-3.5 sm:p-5 relative overflow-hidden">
                     <!-- Barra superior -->
-                    <div class="flex items-center justify-between gap-2 mb-3 bg-white border-3 border-slate-900 px-3 py-2 shadow-[3px_3px_0px_#0f172a]">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 bg-white border-3 border-slate-900 px-3 py-2 shadow-[3px_3px_0px_#0f172a]">
                         <span class="bg-pink-500 text-white font-comic-title text-xs sm:text-base px-2.5 py-0.5 border-2 border-slate-900">
                             ${config.label}
                         </span>
-                        <span id="vmult-progress-label" class="font-math-digits text-lg sm:text-xl text-slate-900">
+                        <span id="div-progress-label" class="font-math-digits text-lg sm:text-xl text-slate-900">
                             1 / ${config.totalOps}
                         </span>
                     </div>
 
-                    <!-- Punts de progrés -->
-                    <div class="grid grid-cols-5 gap-2 mb-3.5">
+                    <!-- 5 punts de progrés -->
+                    <div class="grid grid-cols-5 gap-2 mb-3">
                         ${Array.from({ length: config.totalOps }, (_, i) => `
-                            <div id="vmult-dot-${i}" class="h-3 border-2 border-slate-900 bg-white transition-colors"></div>
+                            <div id="div-dot-${i}" class="h-3 border-2 border-slate-900 bg-white transition-colors"></div>
                         `).join('')}
                     </div>
 
-                    <!-- Graella de l'operació estil primària -->
-                    <div id="vmult-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-4 mb-3.5 relative">
-                        <div id="vmult-grid-container" class="flex flex-col items-center justify-center">
-                            <!-- Es genera dinàmicament -->
+                    <!-- Controls extra per a divisions de 2 xifres (Exemple clàssic 234 ÷ 34 i divisió personalitzada) -->
+                    ${isTwoDigitDivisor ? `
+                        <div class="flex flex-wrap items-center justify-center gap-2 mb-3">
+                            <button id="btn-div-load-classic" type="button" class="comic-btn bg-sky-200 hover:bg-sky-300 text-slate-900 font-comic-title text-sm sm:text-base px-3 py-1 cursor-pointer">
+                                EXEMPLE CLÀSSIC (234 ÷ 34)
+                            </button>
+                            <button id="btn-div-toggle-custom" type="button" class="comic-btn bg-amber-200 hover:bg-amber-300 text-slate-900 font-comic-title text-sm sm:text-base px-3 py-1 cursor-pointer">
+                                DIVISIÓ PERSONALITZADA
+                            </button>
+                        </div>
+                        <div id="div-custom-panel" class="hidden mb-3 bg-white border-3 border-slate-900 p-3 flex flex-wrap items-center justify-center gap-2">
+                            <input id="input-custom-dividend" type="number" min="10" max="99999" placeholder="Dividend (ex: 234)" class="w-32 border-2 border-slate-900 px-2 py-1 font-math-digits text-base">
+                            <span class="font-math-digits text-xl">÷</span>
+                            <input id="input-custom-divisor" type="number" min="10" max="99" placeholder="Divisor (ex: 34)" class="w-32 border-2 border-slate-900 px-2 py-1 font-math-digits text-base">
+                            <button id="btn-div-apply-custom" type="button" class="comic-btn bg-emerald-400 text-slate-900 font-comic-title text-base px-3 py-1 cursor-pointer">
+                                CARREGAR!
+                            </button>
+                        </div>
+                    ` : ''}
+
+                    <!-- Indicador de micro-pas guiat -->
+                    <div id="div-step-banner" class="mb-2.5 text-center">
+                        <!-- Es pinta dinàmicament -->
+                    </div>
+
+                    <!-- Alerta d'error immediata (ex: "T'has passat!") -->
+                    <div id="div-error-alert" class="hidden mb-3 bg-rose-100 border-3 border-rose-600 text-rose-900 font-bold text-xs sm:text-sm p-2.5 rounded-xl shadow-[3px_3px_0px_#9f1239]">
+                    </div>
+
+                    <!-- Graella tipus quadern amb caixa en L -->
+                    <div id="div-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-3.5 sm:p-5 mb-3.5 relative overflow-x-auto">
+                        <div id="div-notebook-grid" class="flex justify-center">
+                            <!-- Graella CSS Grid de quadern -->
                         </div>
 
                         <!-- Pop-up visual petit de ncha.png o caca.png -->
-                        <div id="vmult-feedback-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center z-30">
+                        <div id="div-feedback-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center z-30">
                             <div class="bg-white/95 border-3 border-slate-900 shadow-[4px_4px_0px_#0f172a] rounded-2xl p-2 flex flex-col items-center">
-                                <img id="vmult-feedback-img" src="ncha.png" alt="Resultat" class="w-16 h-16 sm:w-20 sm:h-20 object-contain">
-                                <span id="vmult-feedback-label" class="font-comic-title text-base sm:text-lg mt-0.5 text-slate-900"></span>
+                                <img id="div-feedback-img" src="ncha.png" alt="Resultat" class="w-16 h-16 sm:w-20 sm:h-20 object-contain">
+                                <span id="div-feedback-label" class="font-comic-title text-base sm:text-lg mt-0.5 text-slate-900"></span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Quadre d'explicació per a 8 anys si falla -->
-                    <div id="vmult-explanation-box" class="hidden mb-3.5 bg-sky-100 border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-4 text-left">
-                        <span class="inline-block bg-yellow-300 border-2 border-slate-900 font-comic-title text-base px-2.5 py-0.5 mb-2 -rotate-1">
-                            T'HO EXPLICO PAS A PAS!
-                        </span>
-                        <div id="vmult-explanation-text" class="text-slate-900 font-bold text-sm sm:text-base leading-relaxed space-y-1.5 mb-3"></div>
-                        <button id="btn-vmult-next-after-error" type="button" class="comic-btn w-full py-2.5 px-4 bg-amber-300 hover:bg-amber-200 text-slate-900 font-comic-title text-xl tracking-wider cursor-pointer">
-                            ENTÈS! PROVAR UNA ALTRA OPERACIÓ &gt;&gt;
-                        </button>
-                    </div>
-
-                    <!-- Teclat numèric del 0 al 9 -->
-                    <div id="vmult-numpad-area" class="max-w-sm mx-auto">
+                    <!-- Teclat numèric del 0 al 9 + Esborrar + Comprovar -->
+                    <div id="div-numpad-area" class="max-w-sm mx-auto">
                         <div class="grid grid-cols-5 gap-2 mb-2.5">
                             ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(num => `
                                 <button 
                                     type="button" 
-                                    data-vmult-digit="${num}"
+                                    data-div-digit="${num}"
                                     class="comic-btn bg-white hover:bg-yellow-200 active:bg-yellow-300 text-slate-900 font-math-digits text-2xl sm:text-3xl py-2 cursor-pointer"
                                 >
                                     ${num}
@@ -2035,14 +1573,14 @@
 
                         <div class="grid grid-cols-2 gap-2.5">
                             <button 
-                                id="btn-vmult-clear" 
+                                id="btn-div-clear" 
                                 type="button" 
                                 class="comic-btn bg-rose-200 hover:bg-rose-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2 cursor-pointer"
                             >
                                 &lt;- ESBORRAR
                             </button>
                             <button 
-                                id="btn-vmult-check" 
+                                id="btn-div-check" 
                                 type="button" 
                                 class="comic-btn bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2 cursor-pointer"
                             >
@@ -2053,332 +1591,680 @@
                 </div>
             `;
 
-            container.querySelectorAll('button[data-vmult-digit]').forEach(btn => {
+            if (isTwoDigitDivisor) {
+                document.getElementById('btn-div-load-classic').addEventListener('click', () => {
+                    activeDivision.operations[activeDivision.currentIndex] = buildDivisionSimulation(234, 34);
+                    setupDivisionOperationState(activeDivision.operations[activeDivision.currentIndex]);
+                    renderCurrentDivisionOp();
+                });
+
+                document.getElementById('btn-div-toggle-custom').addEventListener('click', () => {
+                    document.getElementById('div-custom-panel').classList.toggle('hidden');
+                });
+
+                document.getElementById('btn-div-apply-custom').addEventListener('click', () => {
+                    const d1 = parseInt(document.getElementById('input-custom-dividend').value, 10);
+                    const d2 = parseInt(document.getElementById('input-custom-divisor').value, 10);
+                    if (isNaN(d1) || isNaN(d2) || d2 < 10 || d2 > 99 || d1 <= d2 || d1 > 99999) {
+                        showDivisionErrorAlert("Introdueix un dividend (fins a 5 xifres) més gran que un divisor de 2 xifres (10-99).");
+                        return;
+                    }
+                    activeDivision.operations[activeDivision.currentIndex] = buildDivisionSimulation(d1, d2);
+                    setupDivisionOperationState(activeDivision.operations[activeDivision.currentIndex]);
+                    document.getElementById('div-custom-panel').classList.add('hidden');
+                    renderCurrentDivisionOp();
+                });
+            }
+
+            container.querySelectorAll('button[data-div-digit]').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    handleVerticalMultDigit(btn.dataset.vmultDigit);
+                    handleDivisionDigit(btn.dataset.divDigit);
                 });
             });
 
-            document.getElementById('btn-vmult-clear').addEventListener('click', handleVerticalMultBackspace);
-            document.getElementById('btn-vmult-check').addEventListener('click', handleVerticalMultCheck);
+            document.getElementById('btn-div-clear').addEventListener('click', handleDivisionBackspace);
+            document.getElementById('btn-div-check').addEventListener('click', handleDivisionCheck);
 
-            renderCurrentVerticalMultOp();
+            setupDivisionOperationState(operations[0]);
+            renderCurrentDivisionOp();
         }
 
-        function renderCurrentVerticalMultOp() {
-            const op = activeVerticalMult.operations[activeVerticalMult.currentIndex];
-            if (!op) return;
+        function setupDivisionOperationState(op) {
+            hideDivisionErrorAlert();
+            activeDivision.state = {
+                selectedDigitsCount: 0,      // Quantes xifres inicials ha marcat l'usuari (0 = encara no ha triat)
+                currentStepIdx: 0,           // Pas actual de la divisió
+                phase: 'select_digits',      // 'select_digits' | 'quotient' | 'minicaixa' | 'rem_units' | 'rem_tens' | 'rem_single' | 'bring_down' | 'completed'
+                activeField: '',
+                quotientValues: {},          // { stepIdx: '6' }
+                minicaixaValues: {},         // { 'row_col': '2' }
+                remValues: {},               // { 'row_col': '0' }
+                broughtDownValues: {},       // { 'row_col': '4' }
+                isFinalRemainder: false
+            };
+        }
 
-            document.getElementById('vmult-progress-label').textContent = `${activeVerticalMult.currentIndex + 1} / ${activeVerticalMult.config.totalOps}`;
+        function showDivisionErrorAlert(msg) {
+            const box = document.getElementById('div-error-alert');
+            if (!box) return;
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            box.classList.remove('comic-shake');
+            void box.offsetWidth;
+            box.classList.add('comic-shake');
+        }
 
-            for (let i = 0; i < activeVerticalMult.config.totalOps; i++) {
-                const dot = document.getElementById(`vmult-dot-${i}`);
+        function hideDivisionErrorAlert() {
+            const box = document.getElementById('div-error-alert');
+            if (box) box.classList.add('hidden');
+        }
+
+        function renderCurrentDivisionOp() {
+            const op = activeDivision.operations[activeDivision.currentIndex];
+            const st = activeDivision.state;
+            if (!op || !st) return;
+
+            document.getElementById('div-progress-label').textContent = `${activeDivision.currentIndex + 1} / ${activeDivision.config.totalOps}`;
+
+            for (let i = 0; i < activeDivision.config.totalOps; i++) {
+                const dot = document.getElementById(`div-dot-${i}`);
                 if (!dot) continue;
-                if (i === activeVerticalMult.currentIndex) {
+                if (i === activeDivision.currentIndex) {
                     dot.classList.add('ring-2', 'ring-pink-500');
                 } else {
                     dot.classList.remove('ring-2', 'ring-pink-500');
                 }
             }
 
-            const gridEl = document.getElementById('vmult-grid-container');
-            if (!gridEl) return;
+            // Banner amb la instrucció del micro-pas actual
+            const banner = document.getElementById('div-step-banner');
+            const step = op.steps[st.currentStepIdx];
+            if (banner) {
+                let text = "";
+                if (st.phase === 'select_digits') {
+                    text = `1r Pas: Fes clic damunt les primeres xifres del dividend per formar un nombre ≥ ${op.divisor}`;
+                } else if (st.phase === 'quotient') {
+                    text = `Escriu la xifra del quocient per dividir ${step.currentVal} ÷ ${op.divisor}`;
+                } else if (st.phase === 'minicaixa') {
+                    const qTry = st.quotientValues[st.currentStepIdx] ?? step.qDigit;
+                    const uDiv = op.divisor % 10;
+                    text = `Minicaixa: ${qTry} × ${uDiv} = ${qTry * uDiv}. Quantes desenes agafes prestades?`;
+                } else if (st.phase === 'rem_units') {
+                    const qTry = st.quotientValues[st.currentStepIdx] ?? step.qDigit;
+                    const uDiv = op.divisor % 10;
+                    const mc = Number(st.minicaixaValues[`${step.rowIdx}_${step.endCol}`] || 0);
+                    const topNum = mc * 10 + (step.currentVal % 10);
+                    text = `Resta de les unitats: ${topNum} - ${qTry * uDiv} = ?`;
+                } else if (st.phase === 'rem_tens') {
+                    const qTry = st.quotientValues[st.currentStepIdx] ?? step.qDigit;
+                    const tDiv = Math.floor(op.divisor / 10);
+                    const mc = Number(st.minicaixaValues[`${step.rowIdx}_${step.endCol}`] || 0);
+                    const tensTop = Math.floor(step.currentVal / 10);
+                    text = `Ara les desenes: ${qTry} × ${tDiv} + ${mc} = ${qTry * tDiv + mc}. Fins a ${tensTop} van...`;
+                } else if (st.phase === 'rem_single') {
+                    text = `Quant sobra de ${step.currentVal} - (${step.qDigit} × ${op.divisor})? Escriu el residu!`;
+                } else if (st.phase === 'bring_down') {
+                    text = `Baixa la xifra següent del dividend (${step.nextDigit}) al costat del residu!`;
+                } else if (st.phase === 'completed') {
+                    text = `Divisió completada! Quocient = ${op.quotient}, Residu = ${op.remainder}`;
+                }
+                banner.innerHTML = `<span class="inline-block bg-yellow-200 border-2 border-slate-900 font-bold text-xs sm:text-sm px-3 py-1 rounded-full text-slate-900">${text}</span>`;
+            }
 
-            const cols = op.totalCols;
-            const activeField = activeVerticalMult.activeField;
+            const gridContainer = document.getElementById('div-notebook-grid');
+            if (!gridContainer) return;
 
-            // Determinem si en multiplicació de 2 xifres estem en el pas de les unitats (rosa) o desenes (blau cel)
-            const isTensStep = op.mode === 'double' && (activeField.startsWith('p2_') || activeField.startsWith('c2_'));
+            const divCols = op.digits.length;
+            const divisorStr = String(op.divisor);
+            const rightCols = Math.max(divisorStr.length, op.steps.length);
+            const totalRows = op.steps.length + 1; // Fila 0 (dividend/divisor) + files de residus
 
-            const renderCellBox = (fieldId, extraClasses = '', placeholder = '') => {
-                const val = activeVerticalMult.values[fieldId] ?? '';
-                const isActive = activeField === fieldId;
-                const activeStyle = isActive
-                    ? 'bg-yellow-200 border-4 border-pink-600 ring-2 ring-pink-300 scale-105'
-                    : 'bg-slate-50 border-3 border-slate-900';
+            // Construcció de la graella tipus quadern:
+            // Esquerra: Dividend i residus | Dreta (amb caixa en L): Divisor a dalt i Quocient a sota
+            let leftRowsHtml = '';
 
-                return `
+            // Fila 0: Xifres del dividend amb l'arquet superior si estan seleccionades + minicaixa si toca a la fila 0
+            let dividendRowCells = '';
+            for (let c = 0; c < divCols; c++) {
+                const isSelected = c < st.selectedDigitsCount;
+                const isClickableSelect = st.phase === 'select_digits';
+                const archBorder = isSelected
+                    ? 'border-t-4 border-pink-600 rounded-t-xl bg-pink-50'
+                    : 'border-t-4 border-transparent';
+                const hoverClass = isClickableSelect
+                    ? 'cursor-pointer hover:bg-yellow-100 transition-colors'
+                    : '';
+
+                // Si estem al pas 0 i té minicaixa a la columna step.endCol, la mostrem a la cantonada superior esquerra
+                const showMcHere = op.divisor >= 10 && st.currentStepIdx === 0 && c === op.steps[0].endCol &&
+                    (st.phase === 'minicaixa' || st.minicaixaValues[`0_${c}`] !== undefined);
+                const mcKey = `0_${c}`;
+                const mcVal = st.minicaixaValues[mcKey] ?? '';
+                const mcActive = st.activeField === `mc_${mcKey}`;
+
+                const mcHtml = showMcHere ? `
                     <button 
-                        type="button" 
-                        data-vmult-field="${fieldId}"
-                        class="w-11 h-12 sm:w-13 sm:h-14 rounded-xl font-math-digits text-2xl sm:text-3xl flex items-center justify-center cursor-pointer transition-transform ${activeStyle} ${extraClasses}"
+                        type="button"
+                        data-div-field="mc_${mcKey}"
+                        title="Minicaixa (desenes prestades)"
+                        class="absolute -top-2 -left-2 w-6 h-6 sm:w-7 sm:h-7 rounded-md font-math-digits text-xs sm:text-sm flex items-center justify-center z-20 cursor-pointer ${mcActive ? 'bg-yellow-300 border-3 border-pink-600 text-pink-900 scale-110' : 'bg-sky-100 border-2 border-sky-700 text-sky-900'}"
                     >
-                        ${val !== '' ? val : placeholder}
+                        ${mcVal}
                     </button>
-                `;
-            };
+                ` : '';
 
-            const renderCarryBox = (fieldId, theme = 'pink') => {
-                const val = activeVerticalMult.values[fieldId] ?? '';
-                const isActive = activeField === fieldId;
-                const baseTheme = theme === 'sky'
-                    ? (isActive ? 'bg-sky-200 border-3 border-sky-700 text-sky-900 scale-110' : 'bg-sky-100 border-2 border-sky-600 text-sky-800')
-                    : (isActive ? 'bg-pink-200 border-3 border-pink-600 text-pink-900 scale-110' : 'bg-pink-100 border-2 border-pink-500 text-pink-800');
-
-                return `
-                    <button 
-                        type="button" 
-                        data-vmult-field="${fieldId}"
-                        title="Porte"
-                        class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg font-math-digits text-base sm:text-lg flex items-center justify-center cursor-pointer ${baseTheme}"
+                dividendRowCells += `
+                    <div 
+                        data-div-select-col="${c}"
+                        class="relative w-12 h-14 sm:w-14 sm:h-16 border border-slate-200 flex items-center justify-center font-math-digits text-3xl sm:text-4xl text-slate-900 ${archBorder} ${hoverClass}"
                     >
-                        ${val}
-                    </button>
-                `;
-            };
-
-            if (op.mode === 'single') {
-                // Fila superior de portades ("Porte")
-                let carryRowHtml = `<div class="w-8"></div>`;
-                for (let c = 0; c < cols; c++) {
-                    if (op.carries[c] > 0) {
-                        carryRowHtml += `
-                            <div class="w-11 sm:w-13 flex flex-col items-center">
-                                <span class="text-[10px] font-bold uppercase text-pink-600 leading-none mb-0.5">Porte</span>
-                                ${renderCarryBox(`c1_${c}`, 'pink')}
-                            </div>
-                        `;
-                    } else {
-                        carryRowHtml += `<div class="w-11 sm:w-13"></div>`;
-                    }
-                }
-
-                // Fila del nombre de dalt (alineat a la dreta)
-                let topRowHtml = `<div class="w-8"></div>`;
-                const topStartCol = cols - op.tDigits.length;
-                for (let c = 0; c < cols; c++) {
-                    if (c >= topStartCol) {
-                        topRowHtml += `<div class="w-11 sm:w-13 text-center font-math-digits text-3xl sm:text-4xl text-slate-900">${op.tDigits[c - topStartCol]}</div>`;
-                    } else {
-                        topRowHtml += `<div class="w-11 sm:w-13"></div>`;
-                    }
-                }
-
-                // Fila del multiplicador d'1 xifra
-                let botRowHtml = `<div class="w-8 text-center font-math-digits text-3xl text-pink-600">×</div>`;
-                for (let c = 0; c < cols; c++) {
-                    if (c === cols - 1) {
-                        botRowHtml += `<div class="w-11 sm:w-13 text-center font-math-digits text-3xl sm:text-4xl text-slate-900">${op.bDigits[0]}</div>`;
-                    } else {
-                        botRowHtml += `<div class="w-11 sm:w-13"></div>`;
-                    }
-                }
-
-                // Fila resultat
-                let resRowHtml = `<div class="w-8"></div>`;
-                for (let c = 0; c < cols; c++) {
-                    if (c === 0 && op.prodStr.length < cols) {
-                        resRowHtml += `<div class="w-11 sm:w-13"></div>`;
-                    } else {
-                        resRowHtml += `<div class="w-11 sm:w-13 flex justify-center">${renderCellBox(`r_${c}`, 'text-slate-900')}</div>`;
-                    }
-                }
-
-                gridEl.innerHTML = `
-                    <div class="inline-flex flex-col gap-1.5 select-none">
-                        <div class="flex items-end gap-1.5">${carryRowHtml}</div>
-                        <div class="flex items-center gap-1.5">${topRowHtml}</div>
-                        <div class="flex items-center gap-1.5">${botRowHtml}</div>
-                        <div class="border-b-4 border-slate-900 my-1"></div>
-                        <div class="flex items-center gap-1.5">${resRowHtml}</div>
+                        ${mcHtml}
+                        <span>${op.digits[c]}</span>
                     </div>
                 `;
-            } else {
-                // Multiplicació de 2 xifres a baix (Cap. 12 i 15) amb 2 colors per a les portades:
-                // Rosa quan multiplica per les unitats, Blau cel quan multiplica per les desenes
-                let carryRowHtml = `<div class="w-8"></div>`;
-                for (let c = 0; c < cols; c++) {
-                    if (!isTensStep && op.carries1[c] > 0) {
-                        carryRowHtml += `
-                            <div class="w-11 sm:w-13 flex flex-col items-center">
-                                <span class="text-[10px] font-bold uppercase text-pink-600 leading-none mb-0.5">Porte</span>
-                                ${renderCarryBox(`c1_${c}`, 'pink')}
+            }
+            leftRowsHtml += `<div class="flex">${dividendRowCells}</div>`;
+
+            // Files inferiors (1 .. op.steps.length): Residus parcials i xifres baixades
+            for (let r = 1; r < totalRows; r++) {
+                const stepForRow = op.steps[r - 1];
+                let rowCells = '';
+
+                for (let c = 0; c < divCols; c++) {
+                    const remKey = `${r}_${c}`;
+                    const bdKey = `${r}_${c}`;
+                    const hasRemBox = st.remValues[remKey] !== undefined || st.activeField === `rem_${remKey}`;
+                    const hasBdBox = st.broughtDownValues[bdKey] !== undefined || st.activeField === `bd_${bdKey}`;
+
+                    // Minicaixa per a files de residus parcials (quan r === st.currentStepIdx + 1)
+                    const showMcRow = op.divisor >= 10 && st.currentStepIdx === r && c === op.steps[r]?.endCol &&
+                        (st.phase === 'minicaixa' || st.minicaixaValues[`${r}_${c}`] !== undefined);
+                    const mcKey = `${r}_${c}`;
+                    const mcVal = st.minicaixaValues[mcKey] ?? '';
+                    const mcActive = st.activeField === `mc_${mcKey}`;
+
+                    const mcHtml = showMcRow ? `
+                        <button 
+                            type="button"
+                            data-div-field="mc_${mcKey}"
+                            title="Minicaixa (desenes prestades)"
+                            class="absolute -top-2 -left-2 w-6 h-6 sm:w-7 sm:h-7 rounded-md font-math-digits text-xs sm:text-sm flex items-center justify-center z-20 cursor-pointer ${mcActive ? 'bg-yellow-300 border-3 border-pink-600 text-pink-900 scale-110' : 'bg-sky-100 border-2 border-sky-700 text-sky-900'}"
+                        >
+                            ${mcVal}
+                        </button>
+                    ` : '';
+
+                    if (hasRemBox) {
+                        const val = st.remValues[remKey] ?? '';
+                        const isActive = st.activeField === `rem_${remKey}`;
+                        const isFinalLastCell = st.phase === 'completed' && !stepForRow.hasNextDigit && c === stepForRow.endCol;
+                        const finalCurve = isFinalLastCell ? 'rounded-br-2xl border-b-4 border-r-4 border-emerald-600 bg-emerald-50' : '';
+                        const boxStyle = isActive
+                            ? 'bg-yellow-200 border-3 border-pink-600 text-pink-800 scale-105'
+                            : `bg-slate-50 border-2 border-slate-900 text-slate-900 ${finalCurve}`;
+
+                        rowCells += `
+                            <div class="relative w-12 h-14 sm:w-14 sm:h-16 border border-slate-200 flex items-center justify-center">
+                                ${mcHtml}
+                                <button type="button" data-div-field="rem_${remKey}" class="w-10 h-11 sm:w-11 sm:h-12 rounded-lg font-math-digits text-2xl sm:text-3xl flex items-center justify-center cursor-pointer ${boxStyle}">
+                                    ${val}
+                                </button>
                             </div>
                         `;
-                    } else if (isTensStep && op.carries2[c] > 0) {
-                        carryRowHtml += `
-                            <div class="w-11 sm:w-13 flex flex-col items-center">
-                                <span class="text-[10px] font-bold uppercase text-sky-700 leading-none mb-0.5">Porte</span>
-                                ${renderCarryBox(`c2_${c}`, 'sky')}
+                    } else if (hasBdBox) {
+                        const val = st.broughtDownValues[bdKey] ?? '';
+                        const isActive = st.activeField === `bd_${bdKey}`;
+                        const boxStyle = isActive
+                            ? 'bg-yellow-200 border-3 border-pink-600 text-pink-800 scale-105'
+                            : 'bg-amber-50 border-2 border-slate-900 text-slate-900';
+
+                        rowCells += `
+                            <div class="relative w-12 h-14 sm:w-14 sm:h-16 border border-slate-200 flex items-center justify-center">
+                                ${mcHtml}
+                                <button type="button" data-div-field="bd_${bdKey}" class="w-10 h-11 sm:w-11 sm:h-12 rounded-lg font-math-digits text-2xl sm:text-3xl flex items-center justify-center cursor-pointer ${boxStyle}">
+                                    ${val}
+                                </button>
                             </div>
                         `;
                     } else {
-                        carryRowHtml += `<div class="w-11 sm:w-13 h-11"></div>`;
+                        rowCells += `<div class="w-12 h-14 sm:w-14 sm:h-16 border border-slate-200"></div>`;
                     }
                 }
+                leftRowsHtml += `<div class="flex">${rowCells}</div>`;
+            }
 
-                // Nombre de dalt
-                let topRowHtml = `<div class="w-8"></div>`;
-                const topStartCol = cols - op.tDigits.length;
-                for (let c = 0; c < cols; c++) {
-                    if (c >= topStartCol) {
-                        topRowHtml += `<div class="w-11 sm:w-13 text-center font-math-digits text-3xl sm:text-4xl text-slate-900">${op.tDigits[c - topStartCol]}</div>`;
-                    } else {
-                        topRowHtml += `<div class="w-11 sm:w-13"></div>`;
-                    }
-                }
-
-                // Nombre de baix (2 xifres: desenes subratllat en blau cel si toca, unitats en rosa si toca)
-                let botRowHtml = `<div class="w-8 text-center font-math-digits text-3xl text-pink-600">×</div>`;
-                for (let c = 0; c < cols; c++) {
-                    if (c === cols - 2) {
-                        const tensHighlight = isTensStep ? 'bg-sky-200 border-b-4 border-sky-600 rounded-t-lg text-sky-900' : 'text-slate-900';
-                        botRowHtml += `<div class="w-11 sm:w-13 text-center font-math-digits text-3xl sm:text-4xl ${tensHighlight}">${op.tensBot}</div>`;
-                    } else if (c === cols - 1) {
-                        const unitsHighlight = !isTensStep ? 'bg-pink-200 border-b-4 border-pink-600 rounded-t-lg text-pink-900' : 'text-slate-900';
-                        botRowHtml += `<div class="w-11 sm:w-13 text-center font-math-digits text-3xl sm:text-4xl ${unitsHighlight}">${op.unitsBot}</div>`;
-                    } else {
-                        botRowHtml += `<div class="w-11 sm:w-13"></div>`;
-                    }
-                }
-
-                // Fila 1 (multiplicar per unitats)
-                let p1RowHtml = `<div class="w-8"></div>`;
-                const p1StartCol = cols - op.p1Str.length;
-                for (let c = 0; c < cols; c++) {
-                    if (c >= p1StartCol) {
-                        p1RowHtml += `<div class="w-11 sm:w-13 flex justify-center">${renderCellBox(`p1_${c}`, 'text-pink-800')}</div>`;
-                    } else {
-                        p1RowHtml += `<div class="w-11 sm:w-13"></div>`;
-                    }
-                }
-
-                // Fila 2 (multiplicar per desenes, amb un espai/0 a la dreta)
-                let p2RowHtml = `<div class="w-8 text-center font-math-digits text-2xl text-emerald-600">+</div>`;
-                const p2StartCol = cols - 1 - op.p2Str.length;
-                for (let c = 0; c < cols; c++) {
-                    if (c === cols - 1) {
-                        p2RowHtml += `<div class="w-11 sm:w-13 h-12 sm:h-14 rounded-xl bg-slate-100 border-2 border-dashed border-slate-400 font-math-digits text-2xl text-slate-400 flex items-center justify-center">-</div>`;
-                    } else if (c >= p2StartCol) {
-                        p2RowHtml += `<div class="w-11 sm:w-13 flex justify-center">${renderCellBox(`p2_${c}`, 'text-sky-900')}</div>`;
-                    } else {
-                        p2RowHtml += `<div class="w-11 sm:w-13"></div>`;
-                    }
-                }
-
-                // Fila suma final
-                let sumRowHtml = `<div class="w-8"></div>`;
-                const sumStartCol = cols - op.prodStr.length;
-                for (let c = 0; c < cols; c++) {
-                    if (c >= sumStartCol) {
-                        sumRowHtml += `<div class="w-11 sm:w-13 flex justify-center">${renderCellBox(`sum_${c}`, 'text-slate-900 font-extrabold')}</div>`;
-                    } else {
-                        sumRowHtml += `<div class="w-11 sm:w-13"></div>`;
-                    }
-                }
-
-                const stepBanner = isTensStep
-                    ? `<span class="inline-block bg-sky-200 border-2 border-slate-900 text-xs font-bold px-2.5 py-0.5 rounded-full text-sky-950 mb-2">Pas 2: Multipliquem per les DESENES (${op.tensBot})</span>`
-                    : `<span class="inline-block bg-pink-200 border-2 border-slate-900 text-xs font-bold px-2.5 py-0.5 rounded-full text-pink-950 mb-2">Pas 1: Multipliquem per les UNITATS (${op.unitsBot})</span>`;
-
-                gridEl.innerHTML = `
-                    ${stepBanner}
-                    <div class="inline-flex flex-col gap-1.5 select-none">
-                        <div class="flex items-end gap-1">${carryRowHtml}</div>
-                        <div class="flex items-center gap-1">${topRowHtml}</div>
-                        <div class="flex items-center gap-1">${botRowHtml}</div>
-                        <div class="border-b-4 border-slate-900 my-0.5"></div>
-                        <div class="flex items-center gap-1">${p1RowHtml}</div>
-                        <div class="flex items-center gap-1">${p2RowHtml}</div>
-                        <div class="border-b-4 border-slate-900 my-0.5"></div>
-                        <div class="flex items-center gap-1">${sumRowHtml}</div>
+            // Part dreta: Caixa en L amb el Divisor a dalt i el Quocient a sota
+            let divisorCellsHtml = '';
+            for (let i = 0; i < rightCols; i++) {
+                const digitChar = divisorStr[i] ?? '';
+                divisorCellsHtml += `
+                    <div class="w-12 h-14 sm:w-14 sm:h-16 flex items-center justify-center font-math-digits text-3xl sm:text-4xl text-slate-900">
+                        ${digitChar}
                     </div>
                 `;
             }
 
-            gridEl.querySelectorAll('button[data-vmult-field]').forEach(btn => {
+            let quotientCellsHtml = '';
+            for (let s = 0; s < rightCols; s++) {
+                if (s < op.steps.length) {
+                    const qVal = st.quotientValues[s] ?? '';
+                    const isActive = st.activeField === `q_${s}`;
+                    const isFuture = s > st.currentStepIdx;
+                    const qStyle = isActive
+                        ? 'bg-yellow-200 border-4 border-pink-600 text-pink-700 scale-105'
+                        : (qVal !== '' ? 'bg-emerald-50 border-3 border-slate-900 text-slate-900' : 'bg-slate-50 border-2 border-dashed border-slate-400 text-slate-400');
+
+                    quotientCellsHtml += `
+                        <div class="w-12 h-14 sm:w-14 sm:h-16 flex items-center justify-center">
+                            <button 
+                                type="button" 
+                                data-div-field="q_${s}"
+                                ${isFuture ? 'disabled' : ''}
+                                class="w-10 h-11 sm:w-12 sm:h-13 rounded-xl font-math-digits text-2xl sm:text-3xl flex items-center justify-center ${isFuture ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'} ${qStyle}"
+                            >
+                                ${qVal}
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    quotientCellsHtml += `<div class="w-12 h-14 sm:w-14 sm:h-16"></div>`;
+                }
+            }
+
+            gridContainer.innerHTML = `
+                <div class="inline-flex items-start bg-white border-2 border-slate-300 p-1 rounded-xl select-none">
+                    <!-- Columna esquerra: Dividend + Residus -->
+                    <div class="flex flex-col">
+                        ${leftRowsHtml}
+                    </div>
+
+                    <!-- Columna dreta: Caixa en L (Divisor a dalt / Quocient a baix) -->
+                    <div class="flex flex-col border-l-4 border-slate-900">
+                        <div class="flex border-b-4 border-slate-900 bg-sky-50">
+                            ${divisorCellsHtml}
+                        </div>
+                        <div class="flex pt-1">
+                            ${quotientCellsHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Selecció interactiva de les primeres xifres del dividend
+            gridContainer.querySelectorAll('[data-div-select-col]').forEach(cell => {
+                cell.addEventListener('click', () => {
+                    if (activeDivision.isLocked || st.phase !== 'select_digits') return;
+                    const colIdx = parseInt(cell.dataset.divSelectCol, 10);
+                    st.selectedDigitsCount = colIdx + 1;
+                    hideDivisionErrorAlert();
+
+                    const chosenNum = Number(op.digits.slice(0, st.selectedDigitsCount).join(''));
+                    if (st.selectedDigitsCount === op.initialTakeCount && chosenNum >= op.divisor) {
+                        st.phase = 'quotient';
+                        st.activeField = 'q_0';
+                        document.getElementById('arale-speech').textContent = `Molt bé! ${chosenNum} ≥ ${op.divisor}. Ara posa la primera xifra del quocient!`;
+                    } else if (chosenNum < op.divisor) {
+                        document.getElementById('arale-speech').textContent = `${chosenNum} és més petit que ${op.divisor}! Agafa una xifra més.`;
+                    } else {
+                        showDivisionErrorAlert(`Amb ${op.digits.slice(0, op.initialTakeCount).join('')} ja en tens prou perquè és ≥ ${op.divisor}!`);
+                    }
+                    renderCurrentDivisionOp();
+                });
+            });
+
+            // Permetre clicar una casella activa o el quocient actual per corregir un tanteig
+            gridContainer.querySelectorAll('button[data-div-field]').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    if (activeVerticalMult.isLocked || activeVerticalMult.showingExplanation) return;
-                    activeVerticalMult.activeField = btn.dataset.vmultField;
-                    renderCurrentVerticalMultOp();
+                    if (activeDivision.isLocked) return;
+                    const f = btn.dataset.divField;
+                    if (f === `q_${st.currentStepIdx}`) {
+                        // Si clica el quocient del pas actual, li permet corregir el tanteig i neteja minicaixa/residu temporal
+                        clearCurrentDivisionStepAttempt();
+                        st.phase = 'quotient';
+                        st.activeField = f;
+                        renderCurrentDivisionOp();
+                    } else if (f === st.activeField) {
+                        renderCurrentDivisionOp();
+                    }
                 });
             });
         }
 
-        function handleVerticalMultDigit(digit) {
-            if (activeVerticalMult.isLocked || activeVerticalMult.showingExplanation) return;
-            const fieldId = activeVerticalMult.activeField;
-            if (!fieldId) return;
+        function clearCurrentDivisionStepAttempt() {
+            const op = activeDivision.operations[activeDivision.currentIndex];
+            const st = activeDivision.state;
+            if (!op || !st) return;
+            const step = op.steps[st.currentStepIdx];
+            if (!step) return;
 
-            activeVerticalMult.values[fieldId] = String(digit);
-
-            // Avança automàticament a la següent casella buida seguint l'ordre natural de càlcul
-            const order = activeVerticalMult.fieldOrder;
-            const currentPos = order.indexOf(fieldId);
-            if (currentPos >= 0) {
-                for (let i = currentPos + 1; i < order.length; i++) {
-                    if (activeVerticalMult.values[order[i]] === undefined || activeVerticalMult.values[order[i]] === '') {
-                        activeVerticalMult.activeField = order[i];
-                        break;
-                    }
-                }
+            const r = step.rowIdx + 1;
+            delete st.quotientValues[st.currentStepIdx];
+            delete st.minicaixaValues[`${step.rowIdx}_${step.endCol}`];
+            for (let c = 0; c < op.digits.length; c++) {
+                delete st.remValues[`${r}_${c}`];
+                delete st.broughtDownValues[`${r}_${c}`];
             }
-
-            renderCurrentVerticalMultOp();
+            hideDivisionErrorAlert();
         }
 
-        function handleVerticalMultBackspace() {
-            if (activeVerticalMult.isLocked || activeVerticalMult.showingExplanation) return;
-            const fieldId = activeVerticalMult.activeField;
-            if (!fieldId) return;
+        function handleDivisionDigit(digit) {
+            if (activeDivision.isLocked) return;
+            const op = activeDivision.operations[activeDivision.currentIndex];
+            const st = activeDivision.state;
+            if (!op || !st) return;
+            const step = op.steps[st.currentStepIdx];
+            if (!step) return;
 
-            if (activeVerticalMult.values[fieldId] !== undefined && activeVerticalMult.values[fieldId] !== '') {
-                delete activeVerticalMult.values[fieldId];
-            } else {
-                const order = activeVerticalMult.fieldOrder;
-                const pos = order.indexOf(fieldId);
-                if (pos > 0) {
-                    const prevField = order[pos - 1];
-                    activeVerticalMult.activeField = prevField;
-                    delete activeVerticalMult.values[prevField];
-                }
+            const d = Number(digit);
+            hideDivisionErrorAlert();
+
+            if (st.phase === 'select_digits') {
+                document.getElementById('arale-speech').textContent = "Primer fes clic damunt les xifres del dividend per marcar-les!";
+                return;
             }
-            renderCurrentVerticalMultOp();
-        }
 
-        function buildChildFriendlyExplanation(op) {
-            if (op.mode === 'single') {
-                const mult = op.bDigits[0];
-                const steps = [];
-                let carry = 0;
-                const posNames = ["les unitats", "les desenes", "les centenes", "els milers"];
+            if (st.phase === 'quotient') {
+                st.quotientValues[st.currentStepIdx] = String(d);
 
-                for (let i = 0; i < op.tDigits.length; i++) {
-                    const d = op.tDigits[op.tDigits.length - 1 - i];
-                    const raw = d * mult;
-                    const total = raw + carry;
-                    const writeDigit = total % 10;
-                    const nextCarry = Math.floor(total / 10);
-                    const posLabel = posNames[i] || `la columna ${i + 1}`;
-
-                    let line = `• Multipliquem ${posLabel}: <strong>${mult} × ${d} = ${raw}</strong>`;
-                    if (carry > 0) {
-                        line += `, més <strong>${carry}</strong> que portàvem són <strong>${total}</strong>`;
+                if (op.divisor < 10) {
+                    // Divisor d'1 xifra: validem directament el quocient i passem a escriure el residu
+                    if (d !== step.qDigit) {
+                        registerDivisionMistake(
+                            d * op.divisor > step.currentVal
+                                ? `T'has passat! ${d} × ${op.divisor} = ${d * op.divisor}, que és més gran que ${step.currentVal}.`
+                                : `Encara hi cap més! ${d} × ${op.divisor} = ${d * op.divisor}, sobra massa per a ${op.divisor}.`
+                        );
+                        delete st.quotientValues[st.currentStepIdx];
+                        renderCurrentDivisionOp();
+                        return;
                     }
-                    if (nextCarry > 0 && i < op.tDigits.length - 1) {
-                        line += `. Posem el <strong>${writeDigit}</strong> a baix i en <strong>portem ${nextCarry}</strong> a dalt!`;
+
+                    // Quocient correcte -> prenem la casella del residu
+                    const r = step.rowIdx + 1;
+                    if (step.remStr.length === 2) {
+                        st.remValues[`${r}_${step.endCol - 1}`] = '';
+                        st.remValues[`${r}_${step.endCol}`] = '';
+                        st.phase = 'rem_single';
+                        st.activeField = `rem_${r}_${step.endCol}`;
                     } else {
-                        line += `. Escrivim <strong>${total}</strong>!`;
+                        st.remValues[`${r}_${step.endCol}`] = '';
+                        st.phase = 'rem_single';
+                        st.activeField = `rem_${r}_${step.endCol}`;
                     }
-                    steps.push(`<p>${line}</p>`);
-                    carry = nextCarry;
+                    renderCurrentDivisionOp();
+                    return;
                 }
-                steps.push(`<p class="pt-1 text-pink-700">Resultat final: <strong>${op.topNum} × ${op.bottomNum} = ${op.product}</strong>.</p>`);
-                return steps.join('');
+
+                // Divisor de 2 xifres: mode tanteig! Acceptem la xifra i passem a la minicaixa
+                if (d === 0 && step.qDigit > 0) {
+                    showDivisionErrorAlert(`Com que ${step.currentVal} ≥ ${op.divisor}, el quocient ha de ser més gran que 0.`);
+                    delete st.quotientValues[st.currentStepIdx];
+                    renderCurrentDivisionOp();
+                    return;
+                }
+
+                if (d === 0 && step.qDigit === 0) {
+                    // Si el nombre baixat és menor que el divisor (quocient = 0), el residu és el mateix nombre
+                    const r = step.rowIdx + 1;
+                    st.remValues[`${r}_${step.endCol}`] = String(step.rem % 10);
+                    if (step.rem >= 10) {
+                        st.remValues[`${r}_${step.endCol - 1}`] = String(Math.floor(step.rem / 10));
+                    }
+                    advanceDivisionAfterStepCompleted();
+                    return;
+                }
+
+                const mcKey = `${step.rowIdx}_${step.endCol}`;
+                st.minicaixaValues[mcKey] = '';
+                st.phase = 'minicaixa';
+                st.activeField = `mc_${mcKey}`;
+                renderCurrentDivisionOp();
+                return;
             }
 
-            return `
-                <p>1) Primer multipliquem <strong>${op.topNum} × ${op.unitsBot}</strong> (les unitats) i ens dona <strong>${op.partial1}</strong>.</p>
-                <p>2) Després multipliquem <strong>${op.topNum} × ${op.tensBot}</strong> (les desenes) i ens dona <strong>${op.partial2}</strong>, que posem una casella cap a l'esquerra.</p>
-                <p>3) Finalment sumem les dues files: <strong>${op.partial1} + ${op.partial2 * 10} = ${op.product}</strong>.</p>
-            `;
+            if (st.phase === 'minicaixa') {
+                const qTry = Number(st.quotientValues[st.currentStepIdx]);
+                const uDiv = op.divisor % 10;
+                const prodUnits = qTry * uDiv;
+                const lastDigitCur = step.currentVal % 10;
+
+                // Calculem quantes desenes fan falta realment per superar prodUnits amb aquest tanteig qTry
+                let neededMc = 0;
+                while (neededMc * 10 + lastDigitCur < prodUnits) {
+                    neededMc++;
+                }
+
+                const mcKey = `${step.rowIdx}_${step.endCol}`;
+                st.minicaixaValues[mcKey] = String(d);
+
+                if (d !== neededMc) {
+                    showDivisionErrorAlert(`Vigila! ${qTry} × ${uDiv} = ${prodUnits}. Amb un ${d} formes ${d * 10 + lastDigitCur}. Quantes desenes necessites per superar ${prodUnits}?`);
+                    renderCurrentDivisionOp();
+                    return;
+                }
+
+                // Minicaixa correcta -> saltem automàticament al residu de les unitats
+                const r = step.rowIdx + 1;
+                st.remValues[`${r}_${step.endCol}`] = '';
+                st.phase = 'rem_units';
+                st.activeField = `rem_${r}_${step.endCol}`;
+                renderCurrentDivisionOp();
+                return;
+            }
+
+            if (st.phase === 'rem_units') {
+                const qTry = Number(st.quotientValues[st.currentStepIdx]);
+                const uDiv = op.divisor % 10;
+                const prodUnits = qTry * uDiv;
+                const mc = Number(st.minicaixaValues[`${step.rowIdx}_${step.endCol}`] || 0);
+                const topFormed = mc * 10 + (step.currentVal % 10);
+                const expectedUnitsRem = topFormed - prodUnits;
+
+                const r = step.rowIdx + 1;
+                st.remValues[`${r}_${step.endCol}`] = String(d);
+
+                if (d !== expectedUnitsRem) {
+                    showDivisionErrorAlert(`Revisa la resta de les unitats: ${topFormed} - ${prodUnits} = ${expectedUnitsRem}.`);
+                    renderCurrentDivisionOp();
+                    return;
+                }
+
+                // Ara validem la multiplicació per les desenes + "les que em porto" (detecció de passar-se!)
+                const tDiv = Math.floor(op.divisor / 10);
+                const tensProdPlusCarry = qTry * tDiv + mc;
+                const remainingDividendTens = Math.floor(step.currentVal / 10);
+
+                if (tensProdPlusCarry > remainingDividendTens) {
+                    // Regla de validació d'error: T'has passat!
+                    registerDivisionMistake(
+                        `T'has passat! ${qTry} × ${tDiv} + ${mc} = ${tensProdPlusCarry}, que és més gran que ${remainingDividendTens}. Esborra el ${qTry} i prova un número més petit.`
+                    );
+                    renderCurrentDivisionOp();
+                    return;
+                }
+
+                // Si no s'ha passat, saltem a escriure el residu de les desenes (sota la penúltima xifra)
+                const expectedTensRem = remainingDividendTens - tensProdPlusCarry;
+                if (expectedTensRem === 0 && step.endCol - 1 < 0) {
+                    advanceDivisionAfterStepCompleted();
+                    return;
+                }
+
+                st.remValues[`${r}_${step.endCol - 1}`] = '';
+                st.phase = 'rem_tens';
+                st.activeField = `rem_${r}_${step.endCol - 1}`;
+                renderCurrentDivisionOp();
+                return;
+            }
+
+            if (st.phase === 'rem_tens') {
+                const qTry = Number(st.quotientValues[st.currentStepIdx]);
+                const tDiv = Math.floor(op.divisor / 10);
+                const mc = Number(st.minicaixaValues[`${step.rowIdx}_${step.endCol}`] || 0);
+                const tensProdPlusCarry = qTry * tDiv + mc;
+                const remainingDividendTens = Math.floor(step.currentVal / 10);
+                const expectedTensRem = remainingDividendTens - tensProdPlusCarry;
+
+                const r = step.rowIdx + 1;
+                st.remValues[`${r}_${step.endCol - 1}`] = String(d);
+
+                if (d !== expectedTensRem) {
+                    showDivisionErrorAlert(`Revisa la resta de les desenes: de ${tensProdPlusCarry} fins a ${remainingDividendTens} van ${expectedTensRem}.`);
+                    renderCurrentDivisionOp();
+                    return;
+                }
+
+                // Comprovem que el residu total sigui més petit que el divisor (no ens hem quedat curts)
+                const totalRem = expectedTensRem * 10 + Number(st.remValues[`${r}_${step.endCol}`]);
+                if (totalRem >= op.divisor) {
+                    registerDivisionMistake(
+                        `T'has quedat curt! El residu (${totalRem}) és més gran o igual que el divisor (${op.divisor}). Prova un quocient més gran!`
+                    );
+                    renderCurrentDivisionOp();
+                    return;
+                }
+
+                advanceDivisionAfterStepCompleted();
+                return;
+            }
+
+            if (st.phase === 'rem_single') {
+                // Divisor d'1 xifra: escrivim el residu (1 o 2 xifres)
+                const r = step.rowIdx + 1;
+                const activeF = st.activeField;
+                const colStr = activeF.split('_')[2];
+                const col = Number(colStr);
+                st.remValues[`${r}_${col}`] = String(d);
+
+                if (step.remStr.length === 2 && col === step.endCol) {
+                    // Falta la xifra de les desenes del residu
+                    st.activeField = `rem_${r}_${step.endCol - 1}`;
+                    renderCurrentDivisionOp();
+                    return;
+                }
+
+                const tensDigit = step.remStr.length === 2 ? Number(st.remValues[`${r}_${step.endCol - 1}`] || 0) : 0;
+                const unitsDigit = Number(st.remValues[`${r}_${step.endCol}`] || 0);
+                const userRem = tensDigit * 10 + unitsDigit;
+
+                if (userRem !== step.rem) {
+                    registerDivisionMistake(`Revisa el residu: ${step.currentVal} - (${step.qDigit} × ${op.divisor}) = ${step.rem}.`);
+                    st.remValues[`${r}_${step.endCol}`] = '';
+                    if (step.remStr.length === 2) st.remValues[`${r}_${step.endCol - 1}`] = '';
+                    st.activeField = `rem_${r}_${step.endCol}`;
+                    renderCurrentDivisionOp();
+                    return;
+                }
+
+                advanceDivisionAfterStepCompleted();
+                return;
+            }
+
+            if (st.phase === 'bring_down') {
+                const r = step.rowIdx + 1;
+                const bdKey = `${r}_${step.nextCol}`;
+                st.broughtDownValues[bdKey] = String(d);
+
+                if (d !== step.nextDigit) {
+                    showDivisionErrorAlert(`Has de baixar la següent xifra del dividend, que és un ${step.nextDigit}.`);
+                    renderCurrentDivisionOp();
+                    return;
+                }
+
+                // Passem al següent pas de la divisió!
+                st.currentStepIdx++;
+                st.phase = 'quotient';
+                st.activeField = `q_${st.currentStepIdx}`;
+                renderCurrentDivisionOp();
+            }
         }
 
-        function showVerticalMultSticker(isCorrect, onDone) {
-            const overlay = document.getElementById('vmult-feedback-overlay');
-            const img = document.getElementById('vmult-feedback-img');
-            const label = document.getElementById('vmult-feedback-label');
-            const card = document.getElementById('vmult-card');
+        function advanceDivisionAfterStepCompleted() {
+            const op = activeDivision.operations[activeDivision.currentIndex];
+            const st = activeDivision.state;
+            const step = op.steps[st.currentStepIdx];
+
+            if (step.hasNextDigit) {
+                const r = step.rowIdx + 1;
+                const bdKey = `${r}_${step.nextCol}`;
+                st.broughtDownValues[bdKey] = '';
+                st.phase = 'bring_down';
+                st.activeField = `bd_${bdKey}`;
+                renderCurrentDivisionOp();
+            } else {
+                // Divisió resolta completament!
+                st.phase = 'completed';
+                st.activeField = '';
+                renderCurrentDivisionOp();
+                handleDivisionOperationSolved();
+            }
+        }
+
+        function handleDivisionBackspace() {
+            if (activeDivision.isLocked) return;
+            const op = activeDivision.operations[activeDivision.currentIndex];
+            const st = activeDivision.state;
+            if (!op || !st) return;
+
+            hideDivisionErrorAlert();
+
+            // Si esborra estant en quocient o després d'un error de tanteig, netegem tot l'intent actual
+            if (st.phase === 'quotient' || st.phase === 'minicaixa' || st.phase === 'rem_units' || st.phase === 'rem_tens') {
+                clearCurrentDivisionStepAttempt();
+                st.phase = 'quotient';
+                st.activeField = `q_${st.currentStepIdx}`;
+                renderCurrentDivisionOp();
+                return;
+            }
+
+            if (st.activeField && st.activeField.startsWith('rem_')) {
+                const key = st.activeField.replace('rem_', '');
+                st.remValues[key] = '';
+                renderCurrentDivisionOp();
+            } else if (st.activeField && st.activeField.startsWith('bd_')) {
+                const key = st.activeField.replace('bd_', '');
+                st.broughtDownValues[key] = '';
+                renderCurrentDivisionOp();
+            }
+        }
+
+        function registerDivisionMistake(errorText) {
+            activeDivision.levelErrors++;
+            userProgress.caques += 1;
+            updateCaquesUI();
+            saveProgressToSupabase(`ERRADA_CACA_DIV_CAP_${selectedPlayChapter}`);
+            showDivisionErrorAlert(errorText);
+
+            const card = document.getElementById('div-card');
+            if (card) {
+                card.classList.remove('comic-shake');
+                void card.offsetWidth;
+                card.classList.add('comic-shake');
+            }
+
+            if (activeDivision.levelErrors >= 3) {
+                setTimeout(() => {
+                    finishDivisionTooManyCaques();
+                }, 700);
+            }
+        }
+
+        function handleDivisionCheck() {
+            if (activeDivision.isLocked) return;
+            const st = activeDivision.state;
+            if (!st) return;
+
+            if (st.phase === 'completed') {
+                handleDivisionOperationSolved();
+            } else {
+                document.getElementById('arale-speech').textContent = "Completa el pas actual seguint les indicacions de dalt!";
+            }
+        }
+
+        function showDivisionSticker(isCorrect, onDone) {
+            const overlay = document.getElementById('div-feedback-overlay');
+            const img = document.getElementById('div-feedback-img');
+            const label = document.getElementById('div-feedback-label');
 
             img.src = isCorrect ? 'ncha.png' : 'caca.png';
             label.textContent = isCorrect ? "N'CHA!" : "CACA!";
@@ -2388,12 +2274,6 @@
             overlay.classList.remove('feedback-sticker-anim');
             void overlay.offsetWidth;
             overlay.classList.add('feedback-sticker-anim');
-
-            if (!isCorrect && card) {
-                card.classList.remove('comic-shake');
-                void card.offsetWidth;
-                card.classList.add('comic-shake');
-            }
 
             setTimeout(() => {
                 overlay.classList.add('hidden');
@@ -2402,120 +2282,34 @@
             }, 900);
         }
 
-        function handleVerticalMultCheck() {
-            if (activeVerticalMult.isLocked || activeVerticalMult.showingExplanation) return;
-            const op = activeVerticalMult.operations[activeVerticalMult.currentIndex];
-            if (!op) return;
+        function handleDivisionOperationSolved() {
+            if (activeDivision.isLocked) return;
+            activeDivision.isLocked = true;
+            activeDivision.correctCount++;
 
-            // Comprovem que totes les caselles de resultat estiguin plenes
-            const resultFields = op.fieldOrder.filter(f => !f.startsWith('c1_') && !f.startsWith('c2_'));
-            const missingAny = resultFields.some(f => activeVerticalMult.values[f] === undefined || activeVerticalMult.values[f] === '');
-            if (missingAny) {
-                document.getElementById('arale-speech').textContent = "Ona, omple totes les caselles abans de prémer Comprovar!";
-                return;
+            const dot = document.getElementById(`div-dot-${activeDivision.currentIndex}`);
+            if (dot) {
+                dot.classList.remove('bg-white', 'bg-rose-400', 'ring-2', 'ring-pink-500');
+                dot.classList.add('bg-emerald-400');
             }
 
-            let isCorrect = true;
-            if (op.mode === 'single') {
-                const cols = op.totalCols;
-                const startCol = cols - op.prodStr.length;
-                let userStr = '';
-                for (let c = startCol; c < cols; c++) {
-                    userStr += (activeVerticalMult.values[`r_${c}`] ?? '');
+            document.getElementById('arale-speech').textContent = "N'cha! Divisió perfecta, Ona!";
+
+            showDivisionSticker(true, () => {
+                activeDivision.currentIndex++;
+                if (activeDivision.currentIndex >= activeDivision.operations.length) {
+                    finishDivisionCompleted();
+                } else {
+                    const nextOp = activeDivision.operations[activeDivision.currentIndex];
+                    setupDivisionOperationState(nextOp);
+                    activeDivision.isLocked = false;
+                    renderCurrentDivisionOp();
                 }
-                isCorrect = (userStr === op.prodStr);
-            } else {
-                const cols = op.totalCols;
-                const p1Start = cols - op.p1Str.length;
-                let uP1 = '';
-                for (let c = p1Start; c < cols; c++) uP1 += (activeVerticalMult.values[`p1_${c}`] ?? '');
-
-                const p2Start = cols - 1 - op.p2Str.length;
-                let uP2 = '';
-                for (let c = p2Start; c < cols - 1; c++) uP2 += (activeVerticalMult.values[`p2_${c}`] ?? '');
-
-                const sumStart = cols - op.prodStr.length;
-                let uSum = '';
-                for (let c = sumStart; c < cols; c++) uSum += (activeVerticalMult.values[`sum_${c}`] ?? '');
-
-                isCorrect = (uP1 === op.p1Str && uP2 === op.p2Str && uSum === op.prodStr);
-            }
-
-            activeVerticalMult.isLocked = true;
-            const dot = document.getElementById(`vmult-dot-${activeVerticalMult.currentIndex}`);
-
-            if (isCorrect) {
-                activeVerticalMult.correctCount++;
-                if (dot) {
-                    dot.classList.remove('bg-white', 'bg-rose-400', 'ring-2', 'ring-pink-500');
-                    dot.classList.add('bg-emerald-400');
-                }
-                document.getElementById('arale-speech').textContent = "N'cha! Quina multiplicació més ben feta, Ona!";
-
-                showVerticalMultSticker(true, () => {
-                    activeVerticalMult.currentIndex++;
-                    if (activeVerticalMult.currentIndex >= activeVerticalMult.operations.length) {
-                        finishVerticalMultCompleted();
-                    } else {
-                        const nextOp = activeVerticalMult.operations[activeVerticalMult.currentIndex];
-                        activeVerticalMult.fieldOrder = nextOp.fieldOrder;
-                        activeVerticalMult.activeField = nextOp.fieldOrder[0] || '';
-                        activeVerticalMult.values = {};
-                        activeVerticalMult.isLocked = false;
-                        renderCurrentVerticalMultOp();
-                    }
-                });
-            } else {
-                activeVerticalMult.levelErrors++;
-                userProgress.caques += 1;
-                updateCaquesUI();
-                saveProgressToSupabase(`ERRADA_CACA_MULT_CAP_${selectedPlayChapter}`);
-
-                if (dot) {
-                    dot.classList.remove('bg-white');
-                    dot.classList.add('bg-rose-400');
-                }
-                document.getElementById('arale-speech').textContent = "Cap problema, Ona! Mira l'explicació de sota i després en fem una altra.";
-
-                showVerticalMultSticker(false, () => {
-                    if (activeVerticalMult.levelErrors >= 3) {
-                        finishVerticalMultTooManyCaques();
-                        return;
-                    }
-                    activeVerticalMult.isLocked = false;
-                    activeVerticalMult.showingExplanation = true;
-                    const expBox = document.getElementById('vmult-explanation-box');
-                    const expText = document.getElementById('vmult-explanation-text');
-                    const numpadArea = document.getElementById('vmult-numpad-area');
-
-                    if (expText) expText.innerHTML = buildChildFriendlyExplanation(op);
-                    if (expBox) expBox.classList.remove('hidden');
-                    if (numpadArea) numpadArea.classList.add('hidden');
-
-                    const btnNext = document.getElementById('btn-vmult-next-after-error');
-                    if (btnNext) {
-                        btnNext.onclick = () => {
-                            const replacement = createSingleVerticalMultOp(activeVerticalMult.config, op.key);
-                            activeVerticalMult.operations[activeVerticalMult.currentIndex] = replacement;
-                            activeVerticalMult.fieldOrder = replacement.fieldOrder;
-                            activeVerticalMult.activeField = replacement.fieldOrder[0] || '';
-                            activeVerticalMult.values = {};
-                            activeVerticalMult.showingExplanation = false;
-                            if (expBox) expBox.classList.add('hidden');
-                            if (numpadArea) numpadArea.classList.remove('hidden');
-                            if (dot) {
-                                dot.classList.remove('bg-rose-400');
-                                dot.classList.add('bg-white');
-                            }
-                            renderCurrentVerticalMultOp();
-                        };
-                    }
-                });
-            }
+            });
         }
 
-        function finishVerticalMultTooManyCaques() {
-            activeVerticalMult.isLocked = true;
+        function finishDivisionTooManyCaques() {
+            activeDivision.isLocked = true;
             const container = document.getElementById('chapter-dynamic-content');
             const speech = document.getElementById('arale-speech');
             document.getElementById('btn-complete-chapter').classList.add('hidden');
@@ -2533,25 +2327,25 @@
                         <p class="text-slate-900 font-bold text-lg mb-4">
                             Has fet 3 caques en aquest nivell. Cal tornar a començar el nivell!
                         </p>
-                        <button id="btn-vmult-restart" type="button" class="comic-btn w-full py-3 px-5 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
+                        <button id="btn-div-restart" type="button" class="comic-btn w-full py-3 px-5 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
                             TORNAR A COMENÇAR EL NIVELL!
                         </button>
                     </div>
                 </div>
             `;
-            document.getElementById('btn-vmult-restart').addEventListener('click', () => {
-                initVerticalMultiplicationGame(activeVerticalMult.config);
+            document.getElementById('btn-div-restart').addEventListener('click', () => {
+                initPrimaryDivisionGame(activeDivision.config);
             });
         }
 
-        function finishVerticalMultCompleted() {
+        function finishDivisionCompleted() {
             const container = document.getElementById('chapter-dynamic-content');
             const speech = document.getElementById('arale-speech');
             const actionsBar = document.getElementById('chapter-actions-bar');
             document.getElementById('btn-complete-chapter').classList.add('hidden');
             if (actionsBar) actionsBar.classList.add('hidden');
 
-            speech.textContent = `Has resolt les ${activeVerticalMult.config.totalOps} multiplicacions amb menys de 3 caques! Ja tens la peça del manga!`;
+            speech.textContent = `Has resolt les ${activeDivision.config.totalOps} divisions amb menys de 3 caques! Ja tens la peça del manga!`;
 
             container.innerHTML = `
                 <div class="bg-emerald-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
@@ -2563,1009 +2357,19 @@
                             RECOMPTE COMPLETAT!
                         </span>
                         <p class="text-slate-900 font-bold text-lg sm:text-xl mb-2">
-                            Encerts (N'cha): <span class="text-emerald-600 font-math-digits">${activeVerticalMult.correctCount} / ${activeVerticalMult.config.totalOps}</span>
+                            Encerts (N'cha): <span class="text-emerald-600 font-math-digits">${activeDivision.correctCount} / ${activeDivision.config.totalOps}</span>
                         </p>
                         <p class="text-slate-700 font-bold text-base mb-4">
-                            Caques en aquest nivell: <span class="text-pink-600 font-math-digits">${activeVerticalMult.levelErrors}</span>
+                            Caques en aquest nivell: <span class="text-pink-600 font-math-digits">${activeDivision.levelErrors}</span>
                         </p>
-                        <button id="btn-vmult-get-piece" type="button" class="comic-btn w-full py-3.5 px-5 bg-pink-500 hover:bg-pink-400 text-white font-comic-title text-2xl tracking-wider cursor-pointer">
+                        <button id="btn-div-get-piece" type="button" class="comic-btn w-full py-3.5 px-5 bg-pink-500 hover:bg-pink-400 text-white font-comic-title text-2xl tracking-wider cursor-pointer">
                             ACONSEGUIR PEÇA DEL MANGA!
                         </button>
                     </div>
                 </div>
             `;
 
-            document.getElementById('btn-vmult-get-piece').addEventListener('click', () => {
-                const pieceNum = pickMangaPieceForLevel(selectedPlayChapter);
-                if (!userProgress.collectedPieces.includes(pieceNum)) {
-                    userProgress.collectedPieces.push(pieceNum);
-                }
-                if (selectedPlayChapter >= userProgress.currentLevel && userProgress.currentLevel <= TOTAL_CHAPTERS) {
-                    lastAnimatedFromLevel = selectedPlayChapter;
-                    userProgress.currentLevel = selectedPlayChapter + 1;
-                }
-                saveProgressToSupabase(`PECA_${pieceNum}_ACONSEGUIDA`);
-                showTemporaryMangaPieceAndReturnMap(pieceNum);
-            });
-        }
-
-        // ==========================================
-        // 3E. RECOLLIDA DE PECES DEL MANGA (piece1.png .. piece20.png)
-        // ==========================================
-        function pickMangaPieceForLevel(chapterNum) {
-            if (chapterNum === 1) return 1;
-            const remaining = [];
-            for (let i = 2; i <= TOTAL_CHAPTERS; i++) {
-                if (!userProgress.collectedPieces.includes(i)) {
-                    remaining.push(i);
-                }
-            }
-            if (remaining.length === 0) {
-                return Math.min(TOTAL_CHAPTERS, Math.max(1, chapterNum));
-            }
-            return remaining[Math.floor(Math.random() * remaining.length)];
-        }
-
-        function showTemporaryMangaPieceAndReturnMap(pieceNum) {
-            const container = document.getElementById('chapter-dynamic-content');
-            const speech = document.getElementById('arale-speech');
-            const actionsBar = document.getElementById('chapter-actions-bar');
-            if (actionsBar) actionsBar.classList.add('hidden');
-
-            speech.textContent = `N'cha!! Has aconseguit la Peça ${pieceNum} del manga! Tornem al mapa...`;
-
-            container.innerHTML = `
-                <div class="bg-yellow-100 border-4 border-slate-900 shadow-[6px_6px_0px_#0f172a] p-6 text-center manga-screentone-bg manga-panel-enter">
-                    <div class="bg-white border-4 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a] inline-block">
-                        <span class="inline-block bg-pink-500 text-white border-2 border-slate-900 font-comic-title text-xl px-4 py-0.5 mb-3 -rotate-2">
-                            NOVA PEÇA DESBLOQUEJADA: #${pieceNum}
-                        </span>
-                        <div class="w-48 h-48 sm:w-56 sm:h-56 mx-auto bg-amber-50 border-3 border-slate-900 flex items-center justify-center overflow-hidden p-2">
-                            <img 
-                                src="piece${pieceNum}.png" 
-                                alt="Peça ${pieceNum} del manga" 
-                                class="w-full h-full object-contain drop-shadow-[3px_3px_0px_#0f172a]"
-                                onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
-                            >
-                            <div class="hidden text-center">
-                                <span class="block font-comic-title text-4xl text-pink-600">PEÇA ${pieceNum}</span>
-                                <span class="text-xs font-bold text-slate-600">piece${pieceNum}.png</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
-
-            setTimeout(() => {
-                openMapScreen();
-            }, 2400);
-        }
-
-        // ==========================================
-        // 3C. CAPÍTOL 10: FRACCIONS VISUALS (5 LLEGIR + 5 CONSTRUIR)
-        // ==========================================
-        function createSingleFractionVisualQuestion(mode, excludeKey = null) {
-            const validDens = [2, 3, 4, 5, 6, 8, 10, 12];
-            let shape = Math.random() < 0.5 ? 'circle' : 'rect';
-            let den = validDens[Math.floor(Math.random() * validDens.length)];
-            let num = Math.floor(Math.random() * (den - 1)) + 1;
-            let key = `${mode}_${shape}_${num}/${den}`;
-            let guard = 0;
-
-            while (key === excludeKey && guard < 30) {
-                guard++;
-                shape = Math.random() < 0.5 ? 'circle' : 'rect';
-                den = validDens[Math.floor(Math.random() * validDens.length)];
-                num = Math.floor(Math.random() * (den - 1)) + 1;
-                key = `${mode}_${shape}_${num}/${den}`;
-            }
-
-            // En mode 'read' triem quines porcions estan pintades
-            const indices = Array.from({ length: den }, (_, i) => i);
-            for (let i = indices.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [indices[i], indices[j]] = [indices[j], indices[i]];
-            }
-            const prefilledParts = indices.slice(0, num);
-
-            return {
-                mode, // 'read' (escriure numerador i denominador) o 'build' (dividir i pintar)
-                shape, // 'circle' o 'rect'
-                num,
-                den,
-                prefilledParts,
-                key
-            };
-        }
-
-        function generateFractionVisualQuestions() {
-            const list = [];
-            const used = new Set();
-
-            // 5 de llegir la fracció + 5 de construir la fracció
-            ['read', 'build'].forEach(mode => {
-                let count = 0;
-                while (count < 5) {
-                    const q = createSingleFractionVisualQuestion(mode);
-                    if (!used.has(q.key)) {
-                        used.add(q.key);
-                        list.push(q);
-                        count++;
-                    }
-                }
-            });
-
-            for (let i = list.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [list[i], list[j]] = [list[j], list[i]];
-            }
-            return list;
-        }
-
-        function renderFractionShapeSVG(shape, partsCount, coloredIndices, interactive = false) {
-            const coloredSet = new Set(coloredIndices || []);
-            const activeColor = '#f472b6'; // Rosa còmic vibrant
-            const emptyColor = '#ffffff';
-
-            if (!partsCount || partsCount < 2) {
-                if (shape === 'circle') {
-                    return `
-                        <svg viewBox="0 0 200 200" class="w-40 h-40 sm:w-44 sm:h-44 mx-auto drop-shadow-[3px_3px_0px_#0f172a]">
-                            <circle cx="100" cy="100" r="88" fill="#f8fafc" stroke="#0f172a" stroke-width="5"/>
-                            <text x="100" y="106" text-anchor="middle" fill="#64748b" font-family="Comic Neue, sans-serif" font-weight="700" font-size="16">SENSE DIVIDIR</text>
-                        </svg>
-                    `;
-                }
-                return `
-                    <svg viewBox="0 0 260 150" class="w-52 h-32 sm:w-60 sm:h-36 mx-auto drop-shadow-[3px_3px_0px_#0f172a]">
-                        <rect x="10" y="15" width="240" height="120" rx="10" fill="#f8fafc" stroke="#0f172a" stroke-width="5"/>
-                        <text x="130" y="80" text-anchor="middle" fill="#64748b" font-family="Comic Neue, sans-serif" font-weight="700" font-size="16">SENSE DIVIDIR</text>
-                    </svg>
-                `;
-            }
-
-            if (shape === 'circle') {
-                const cx = 100;
-                const cy = 100;
-                const r = 88;
-                let paths = '';
-
-                for (let i = 0; i < partsCount; i++) {
-                    const startAngle = (i * 2 * Math.PI) / partsCount - Math.PI / 2;
-                    const endAngle = ((i + 1) * 2 * Math.PI) / partsCount - Math.PI / 2;
-                    const x1 = cx + r * Math.cos(startAngle);
-                    const y1 = cy + r * Math.sin(startAngle);
-                    const x2 = cx + r * Math.cos(endAngle);
-                    const y2 = cy + r * Math.sin(endAngle);
-                    const largeArc = (endAngle - startAngle) > Math.PI ? 1 : 0;
-                    const fill = coloredSet.has(i) ? activeColor : emptyColor;
-                    const cursorClass = interactive ? 'cursor-pointer hover:opacity-85 transition-opacity' : '';
-
-                    paths += `
-                        <path 
-                            d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z"
-                            fill="${fill}"
-                            stroke="#0f172a"
-                            stroke-width="3.5"
-                            stroke-linejoin="round"
-                            data-frac-slice="${i}"
-                            class="${cursorClass}"
-                        />
-                    `;
-                }
-
-                return `
-                    <svg viewBox="0 0 200 200" class="w-40 h-40 sm:w-44 sm:h-44 mx-auto drop-shadow-[3px_3px_0px_#0f172a]">
-                        ${paths}
-                        <circle cx="100" cy="100" r="88" fill="none" stroke="#0f172a" stroke-width="5" pointer-events="none"/>
-                    </svg>
-                `;
-            }
-
-            // Rectangle dividit en parts iguals (1 fila si <= 6 parts, 2 files si > 6 parts)
-            const cols = partsCount > 6 && partsCount % 2 === 0 ? partsCount / 2 : partsCount;
-            const rows = partsCount > 6 && partsCount % 2 === 0 ? 2 : 1;
-            const totalW = 240;
-            const totalH = 120;
-            const cellW = totalW / cols;
-            const cellH = totalH / rows;
-            let rects = '';
-
-            for (let i = 0; i < partsCount; i++) {
-                const rIdx = Math.floor(i / cols);
-                const cIdx = i % cols;
-                const x = 10 + cIdx * cellW;
-                const y = 15 + rIdx * cellH;
-                const fill = coloredSet.has(i) ? activeColor : emptyColor;
-                const cursorClass = interactive ? 'cursor-pointer hover:opacity-85 transition-opacity' : '';
-
-                rects += `
-                    <rect 
-                        x="${x.toFixed(2)}" 
-                        y="${y.toFixed(2)}" 
-                        width="${cellW.toFixed(2)}" 
-                        height="${cellH.toFixed(2)}" 
-                        fill="${fill}" 
-                        stroke="#0f172a" 
-                        stroke-width="3.5"
-                        data-frac-slice="${i}"
-                        class="${cursorClass}"
-                    />
-                `;
-            }
-
-            return `
-                <svg viewBox="0 0 260 150" class="w-52 h-32 sm:w-60 sm:h-36 mx-auto drop-shadow-[3px_3px_0px_#0f172a]">
-                    ${rects}
-                    <rect x="10" y="15" width="240" height="120" fill="none" stroke="#0f172a" stroke-width="5" pointer-events="none"/>
-                </svg>
-            `;
-        }
-
-        function initChapter10FractionsGame() {
-            stopQuizTimer();
-            const questions = generateFractionVisualQuestions();
-            activeFractionVisual = {
-                questions,
-                currentIndex: 0,
-                activeField: 'num',
-                inputNum: '',
-                inputDen: '',
-                dividedParts: 0,
-                selectedParts: [],
-                correctCount: 0,
-                levelErrors: 0,
-                isLocked: false
-            };
-
-            const container = document.getElementById('chapter-dynamic-content');
-            container.innerHTML = `
-                <div class="bg-amber-50 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-3.5 sm:p-5 relative overflow-hidden">
-                    <!-- Barra superior -->
-                    <div class="flex items-center justify-between gap-2 mb-3 bg-white border-3 border-slate-900 px-3 py-2 shadow-[3px_3px_0px_#0f172a]">
-                        <span class="bg-pink-500 text-white font-comic-title text-xs sm:text-base px-2.5 py-0.5 border-2 border-slate-900">
-                            LES FRACCIONS VISUALS
-                        </span>
-                        <span id="frac10-progress-label" class="font-math-digits text-lg sm:text-xl text-slate-900">
-                            1 / 10
-                        </span>
-                    </div>
-
-                    <!-- 10 punts de progrés -->
-                    <div class="grid grid-cols-10 gap-1 sm:gap-1.5 mb-3.5">
-                        ${Array.from({ length: 10 }, (_, i) => `
-                            <div id="frac10-dot-${i}" class="h-3 border-2 border-slate-900 bg-white transition-colors"></div>
-                        `).join('')}
-                    </div>
-
-                    <!-- Tauler interactiu de la fracció -->
-                    <div id="frac10-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-4 mb-3.5 relative">
-                        <div id="frac10-workspace">
-                            <!-- Es genera dinàmicament -->
-                        </div>
-
-                        <!-- Pop-up visual petit de ncha.png o caca.png -->
-                        <div id="frac10-feedback-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center z-30">
-                            <div class="bg-white/95 border-3 border-slate-900 shadow-[4px_4px_0px_#0f172a] rounded-2xl p-2 flex flex-col items-center">
-                                <img id="frac10-feedback-img" src="ncha.png" alt="Resultat" class="w-16 h-16 sm:w-20 sm:h-20 object-contain">
-                                <span id="frac10-feedback-label" class="font-comic-title text-base sm:text-lg mt-0.5 text-slate-900"></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Teclat numèric del 0 al 9 -->
-                    <div id="frac10-numpad-area" class="max-w-sm mx-auto">
-                        <div class="grid grid-cols-5 gap-2 mb-2.5">
-                            ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(num => `
-                                <button 
-                                    type="button" 
-                                    data-frac10-digit="${num}"
-                                    class="comic-btn bg-white hover:bg-yellow-200 active:bg-yellow-300 text-slate-900 font-math-digits text-2xl sm:text-3xl py-2 cursor-pointer"
-                                >
-                                    ${num}
-                                </button>
-                            `).join('')}
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-2.5">
-                            <button 
-                                id="btn-frac10-clear" 
-                                type="button" 
-                                class="comic-btn bg-rose-200 hover:bg-rose-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2 cursor-pointer"
-                            >
-                                &lt;- ESBORRAR
-                            </button>
-                            <button 
-                                id="btn-frac10-check" 
-                                type="button" 
-                                class="comic-btn bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2 cursor-pointer"
-                            >
-                                COMPROVAR!
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            `;
-
-            container.querySelectorAll('button[data-frac10-digit]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    handleFrac10Digit(btn.dataset.frac10Digit);
-                });
-            });
-
-            document.getElementById('btn-frac10-clear').addEventListener('click', handleFrac10Backspace);
-            document.getElementById('btn-frac10-check').addEventListener('click', handleFrac10Check);
-
-            renderCurrentFrac10Question();
-        }
-
-        function renderCurrentFrac10Question() {
-            const q = activeFractionVisual.questions[activeFractionVisual.currentIndex];
-            if (!q) return;
-
-            document.getElementById('frac10-progress-label').textContent = `${activeFractionVisual.currentIndex + 1} / 10`;
-
-            for (let i = 0; i < 10; i++) {
-                const dot = document.getElementById(`frac10-dot-${i}`);
-                if (!dot) continue;
-                if (i === activeFractionVisual.currentIndex) {
-                    dot.classList.add('ring-2', 'ring-pink-500');
-                } else {
-                    dot.classList.remove('ring-2', 'ring-pink-500');
-                }
-            }
-
-            const workspace = document.getElementById('frac10-workspace');
-            if (!workspace) return;
-
-            if (q.mode === 'read') {
-                // ACTIVITAT 1: Veu el dibuix i escriu numerador i denominador
-                const numActive = activeFractionVisual.activeField === 'num';
-                const numStyle = numActive
-                    ? 'bg-yellow-200 border-4 border-pink-600 text-pink-700 ring-2 ring-pink-300'
-                    : 'bg-slate-50 border-3 border-slate-900 text-slate-900';
-                const denStyle = !numActive
-                    ? 'bg-yellow-200 border-4 border-pink-600 text-pink-700 ring-2 ring-pink-300'
-                    : 'bg-slate-50 border-3 border-slate-900 text-slate-900';
-
-                workspace.innerHTML = `
-                    <p class="text-center font-bold text-slate-800 text-sm sm:text-base mb-3">
-                        Quina fracció representa la part pintada de rosa?
-                    </p>
-                    <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
-                        <div>
-                            ${renderFractionShapeSVG(q.shape, q.den, q.prefilledParts, false)}
-                        </div>
-                        <div class="flex flex-col items-center">
-                            <span class="text-xs font-bold uppercase text-pink-600 mb-1">Numerador</span>
-                            <button id="btn-frac10-field-num" type="button" class="w-20 h-14 rounded-xl font-math-digits text-3xl flex items-center justify-center cursor-pointer ${numStyle}">
-                                ${activeFractionVisual.inputNum !== '' ? activeFractionVisual.inputNum : '?'}
-                            </button>
-                            <div class="w-24 border-b-4 border-slate-900 my-2"></div>
-                            <button id="btn-frac10-field-den" type="button" class="w-20 h-14 rounded-xl font-math-digits text-3xl flex items-center justify-center cursor-pointer ${denStyle}">
-                                ${activeFractionVisual.inputDen !== '' ? activeFractionVisual.inputDen : '?'}
-                            </button>
-                            <span class="text-xs font-bold uppercase text-sky-700 mt-1">Denominador</span>
-                        </div>
-                    </div>
-                `;
-
-                document.getElementById('btn-frac10-field-num').addEventListener('click', () => {
-                    activeFractionVisual.activeField = 'num';
-                    renderCurrentFrac10Question();
-                });
-                document.getElementById('btn-frac10-field-den').addEventListener('click', () => {
-                    activeFractionVisual.activeField = 'den';
-                    renderCurrentFrac10Question();
-                });
-            } else {
-                // ACTIVITAT 2: Li donen la fracció, primer tria en quantes parts dividir i després pinta fent clic
-                const partsVal = activeFractionVisual.dividedParts > 0 ? activeFractionVisual.dividedParts : '?';
-                workspace.innerHTML = `
-                    <div class="flex flex-col sm:flex-row items-center justify-center gap-5">
-                        <!-- Fracció objectiu -->
-                        <div class="bg-yellow-100 border-3 border-slate-900 px-5 py-3 shadow-[3px_3px_0px_#0f172a] flex flex-col items-center shrink-0">
-                            <span class="font-comic-title text-xs text-slate-600 mb-1">REPRESENTA:</span>
-                            <span class="font-math-digits text-4xl text-pink-600 leading-none">${q.num}</span>
-                            <div class="w-12 border-b-4 border-slate-900 my-1.5"></div>
-                            <span class="font-math-digits text-4xl text-slate-900 leading-none">${q.den}</span>
-                        </div>
-
-                        <!-- Pas 1 (Dividir) + Pas 2 (Pintar fent clic) -->
-                        <div class="flex-1 text-center">
-                            <div class="mb-2.5 flex flex-wrap items-center justify-center gap-2">
-                                <span class="font-bold text-xs sm:text-sm text-slate-800">1r) Divideix en parts iguals:</span>
-                                <span class="inline-flex items-center justify-center w-12 h-10 bg-yellow-200 border-3 border-pink-600 rounded-lg font-math-digits text-2xl text-pink-700">
-                                    ${partsVal}
-                                </span>
-                                <button id="btn-frac10-apply-split" type="button" class="comic-btn bg-sky-300 hover:bg-sky-200 text-slate-900 font-comic-title text-base px-3 py-1 cursor-pointer">
-                                    PARTIR!
-                                </button>
-                            </div>
-
-                            ${renderFractionShapeSVG(q.shape, activeFractionVisual.dividedParts, activeFractionVisual.selectedParts, activeFractionVisual.dividedParts >= 2)}
-
-                            <p class="mt-2 text-xs font-bold text-slate-600">
-                                ${activeFractionVisual.dividedParts >= 2
-                                    ? `2n) Fes clic damunt les parts per pintar-les (${activeFractionVisual.selectedParts.length} pintades)`
-                                    : 'Escriu el nombre de parts amb el teclat i prem PARTIR!'}
-                            </p>
-                        </div>
-                    </div>
-                `;
-
-                document.getElementById('btn-frac10-apply-split').addEventListener('click', () => {
-                    if (activeFractionVisual.isLocked) return;
-                    if (activeFractionVisual.dividedParts < 2 || activeFractionVisual.dividedParts > 16) {
-                        document.getElementById('arale-speech').textContent = "Escriu un número entre 2 i 16 per dividir la figura!";
-                        return;
-                    }
-                    activeFractionVisual.selectedParts = [];
-                    renderCurrentFrac10Question();
-                });
-
-                if (activeFractionVisual.dividedParts >= 2) {
-                    workspace.querySelectorAll('[data-frac-slice]').forEach(el => {
-                        el.addEventListener('click', () => {
-                            if (activeFractionVisual.isLocked) return;
-                            const idx = parseInt(el.dataset.fracSlice, 10);
-                            const pos = activeFractionVisual.selectedParts.indexOf(idx);
-                            if (pos >= 0) {
-                                activeFractionVisual.selectedParts.splice(pos, 1);
-                            } else {
-                                activeFractionVisual.selectedParts.push(idx);
-                            }
-                            renderCurrentFrac10Question();
-                        });
-                    });
-                }
-            }
-        }
-
-        function handleFrac10Digit(digit) {
-            if (activeFractionVisual.isLocked) return;
-            const q = activeFractionVisual.questions[activeFractionVisual.currentIndex];
-            if (!q) return;
-
-            if (q.mode === 'read') {
-                if (activeFractionVisual.activeField === 'num') {
-                    if (activeFractionVisual.inputNum.length < 2) {
-                        activeFractionVisual.inputNum += String(digit);
-                    }
-                } else {
-                    if (activeFractionVisual.inputDen.length < 2) {
-                        activeFractionVisual.inputDen += String(digit);
-                    }
-                }
-            } else {
-                const currentStr = activeFractionVisual.dividedParts > 0 ? String(activeFractionVisual.dividedParts) : '';
-                if (currentStr.length < 2) {
-                    const nextVal = parseInt(currentStr + String(digit), 10);
-                    if (!isNaN(nextVal) && nextVal <= 16) {
-                        activeFractionVisual.dividedParts = nextVal;
-                        activeFractionVisual.selectedParts = [];
-                    }
-                }
-            }
-            renderCurrentFrac10Question();
-        }
-
-        function handleFrac10Backspace() {
-            if (activeFractionVisual.isLocked) return;
-            const q = activeFractionVisual.questions[activeFractionVisual.currentIndex];
-            if (!q) return;
-
-            if (q.mode === 'read') {
-                if (activeFractionVisual.activeField === 'num') {
-                    activeFractionVisual.inputNum = activeFractionVisual.inputNum.slice(0, -1);
-                } else {
-                    activeFractionVisual.inputDen = activeFractionVisual.inputDen.slice(0, -1);
-                }
-            } else {
-                const currentStr = activeFractionVisual.dividedParts > 0 ? String(activeFractionVisual.dividedParts) : '';
-                const sliced = currentStr.slice(0, -1);
-                activeFractionVisual.dividedParts = sliced === '' ? 0 : parseInt(sliced, 10);
-                activeFractionVisual.selectedParts = [];
-            }
-            renderCurrentFrac10Question();
-        }
-
-        function showFrac10Sticker(isCorrect, onDone) {
-            const overlay = document.getElementById('frac10-feedback-overlay');
-            const img = document.getElementById('frac10-feedback-img');
-            const label = document.getElementById('frac10-feedback-label');
-            const card = document.getElementById('frac10-card');
-
-            img.src = isCorrect ? 'ncha.png' : 'caca.png';
-            label.textContent = isCorrect ? "N'CHA!" : "CACA!";
-            label.className = `font-comic-title text-base sm:text-lg mt-0.5 ${isCorrect ? 'text-emerald-600' : 'text-rose-600'}`;
-
-            overlay.classList.remove('hidden');
-            overlay.classList.remove('feedback-sticker-anim');
-            void overlay.offsetWidth;
-            overlay.classList.add('feedback-sticker-anim');
-
-            if (!isCorrect && card) {
-                card.classList.remove('comic-shake');
-                void card.offsetWidth;
-                card.classList.add('comic-shake');
-            }
-
-            setTimeout(() => {
-                overlay.classList.add('hidden');
-                overlay.classList.remove('feedback-sticker-anim');
-                if (onDone) onDone();
-            }, 950);
-        }
-
-        function handleFrac10Check() {
-            if (activeFractionVisual.isLocked) return;
-            const q = activeFractionVisual.questions[activeFractionVisual.currentIndex];
-            if (!q) return;
-
-            let isCorrect = false;
-
-            if (q.mode === 'read') {
-                if (activeFractionVisual.inputNum === '' || activeFractionVisual.inputDen === '') {
-                    document.getElementById('arale-speech').textContent = "Ona, escriu tant el numerador com el denominador!";
-                    return;
-                }
-                const uNum = parseInt(activeFractionVisual.inputNum, 10);
-                const uDen = parseInt(activeFractionVisual.inputDen, 10);
-                isCorrect = (uNum === q.num && uDen === q.den);
-            } else {
-                if (activeFractionVisual.dividedParts < 2) {
-                    document.getElementById('arale-speech').textContent = "Primer escriu en quantes parts dividir-ho i prem PARTIR!";
-                    return;
-                }
-                isCorrect = (
-                    activeFractionVisual.dividedParts === q.den &&
-                    activeFractionVisual.selectedParts.length === q.num
-                );
-            }
-
-            activeFractionVisual.isLocked = true;
-            const dot = document.getElementById(`frac10-dot-${activeFractionVisual.currentIndex}`);
-
-            if (isCorrect) {
-                activeFractionVisual.correctCount++;
-                if (dot) {
-                    dot.classList.remove('bg-white', 'bg-rose-400', 'ring-2', 'ring-pink-500');
-                    dot.classList.add('bg-emerald-400');
-                }
-                document.getElementById('arale-speech').textContent = "N'cha! Fracció perfecte, Ona!";
-
-                showFrac10Sticker(true, () => {
-                    activeFractionVisual.currentIndex++;
-                    activeFractionVisual.activeField = 'num';
-                    activeFractionVisual.inputNum = '';
-                    activeFractionVisual.inputDen = '';
-                    activeFractionVisual.dividedParts = 0;
-                    activeFractionVisual.selectedParts = [];
-                    activeFractionVisual.isLocked = false;
-
-                    if (activeFractionVisual.currentIndex >= activeFractionVisual.questions.length) {
-                        finishFrac10Completed();
-                    } else {
-                        renderCurrentFrac10Question();
-                    }
-                });
-            } else {
-                activeFractionVisual.levelErrors++;
-                userProgress.caques += 1;
-                updateCaquesUI();
-                saveProgressToSupabase('ERRADA_CACA_FRACCIONS_10');
-
-                if (dot) {
-                    dot.classList.remove('bg-white');
-                    dot.classList.add('bg-rose-400');
-                }
-                document.getElementById('arale-speech').textContent = `Ui, la fracció era ${q.num}/${q.den}! Prova aquesta altra!`;
-
-                showFrac10Sticker(false, () => {
-                    if (activeFractionVisual.levelErrors >= 3) {
-                        finishFrac10TooManyCaques();
-                        return;
-                    }
-                    const replacement = createSingleFractionVisualQuestion(q.mode, q.key);
-                    activeFractionVisual.questions[activeFractionVisual.currentIndex] = replacement;
-                    activeFractionVisual.activeField = 'num';
-                    activeFractionVisual.inputNum = '';
-                    activeFractionVisual.inputDen = '';
-                    activeFractionVisual.dividedParts = 0;
-                    activeFractionVisual.selectedParts = [];
-                    activeFractionVisual.isLocked = false;
-                    if (dot) {
-                        dot.classList.remove('bg-rose-400');
-                        dot.classList.add('bg-white');
-                    }
-                    renderCurrentFrac10Question();
-                });
-            }
-        }
-
-        function finishFrac10TooManyCaques() {
-            activeFractionVisual.isLocked = true;
-            const container = document.getElementById('chapter-dynamic-content');
-            const speech = document.getElementById('arale-speech');
-            document.getElementById('btn-complete-chapter').classList.add('hidden');
-            speech.textContent = "S'han acumulat 3 caques en aquest nivell! Has de tornar a començar.";
-
-            container.innerHTML = `
-                <div class="bg-rose-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
-                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
-                        <div class="flex justify-center mb-3">
-                            <img src="caca.png" alt="3 caques" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
-                        </div>
-                        <span class="inline-block bg-rose-500 text-white border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 rotate-1">
-                            3 CAQUES ACUMULADES!
-                        </span>
-                        <p class="text-slate-900 font-bold text-lg mb-4">
-                            Has fet 3 caques en aquest nivell. Cal tornar a començar el nivell!
-                        </p>
-                        <button id="btn-frac10-restart" type="button" class="comic-btn w-full py-3 px-5 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
-                            TORNAR A COMENÇAR EL NIVELL!
-                        </button>
-                    </div>
-                </div>
-            `;
-            document.getElementById('btn-frac10-restart').addEventListener('click', initChapter10FractionsGame);
-        }
-
-        function finishFrac10Completed() {
-            const container = document.getElementById('chapter-dynamic-content');
-            const speech = document.getElementById('arale-speech');
-            const actionsBar = document.getElementById('chapter-actions-bar');
-            document.getElementById('btn-complete-chapter').classList.add('hidden');
-            if (actionsBar) actionsBar.classList.add('hidden');
-
-            speech.textContent = "10 fraccions superades amb menys de 3 caques! Aconsegueix la peça del manga!";
-
-            container.innerHTML = `
-                <div class="bg-emerald-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
-                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
-                        <div class="flex justify-center mb-3">
-                            <img src="ncha.png" alt="Superat" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
-                        </div>
-                        <span class="inline-block bg-yellow-300 border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 -rotate-1">
-                            RECOMPTE COMPLETAT!
-                        </span>
-                        <p class="text-slate-900 font-bold text-lg sm:text-xl mb-2">
-                            Encerts (N'cha): <span class="text-emerald-600 font-math-digits">${activeFractionVisual.correctCount} / 10</span>
-                        </p>
-                        <p class="text-slate-700 font-bold text-base mb-4">
-                            Caques en aquest nivell: <span class="text-pink-600 font-math-digits">${activeFractionVisual.levelErrors}</span>
-                        </p>
-                        <button id="btn-frac10-get-piece" type="button" class="comic-btn w-full py-3.5 px-5 bg-pink-500 hover:bg-pink-400 text-white font-comic-title text-2xl tracking-wider cursor-pointer">
-                            ACONSEGUIR PEÇA DEL MANGA!
-                        </button>
-                    </div>
-                </div>
-            `;
-
-            document.getElementById('btn-frac10-get-piece').addEventListener('click', () => {
-                const pieceNum = pickMangaPieceForLevel(selectedPlayChapter);
-                if (!userProgress.collectedPieces.includes(pieceNum)) {
-                    userProgress.collectedPieces.push(pieceNum);
-                }
-                if (selectedPlayChapter >= userProgress.currentLevel && userProgress.currentLevel <= TOTAL_CHAPTERS) {
-                    lastAnimatedFromLevel = selectedPlayChapter;
-                    userProgress.currentLevel = selectedPlayChapter + 1;
-                }
-                saveProgressToSupabase(`PECA_${pieceNum}_ACONSEGUIDA`);
-                showTemporaryMangaPieceAndReturnMap(pieceNum);
-            });
-        }
-
-        // ==========================================
-        // 3D. CAPÍTOL 18: COMPARAR 10 PARELLES DE FRACCIONS (> O <)
-        // ==========================================
-        function createSingleFractionCompareQuestion(excludeKey = null) {
-            // 50% mateix denominador, 50% mateix numerador
-            const sameDen = Math.random() < 0.5;
-            let n1, d1, n2, d2;
-            let key = '';
-            let guard = 0;
-
-            do {
-                guard++;
-                if (sameDen) {
-                    const den = Math.floor(Math.random() * 10) + 3; // 3..12
-                    n1 = Math.floor(Math.random() * (den - 1)) + 1;
-                    n2 = Math.floor(Math.random() * (den - 1)) + 1;
-                    while (n2 === n1) {
-                        n2 = Math.floor(Math.random() * (den - 1)) + 1;
-                    }
-                    d1 = den;
-                    d2 = den;
-                } else {
-                    const num = Math.floor(Math.random() * 8) + 1; // 1..8
-                    d1 = Math.floor(Math.random() * 9) + (num + 1); // > num
-                    d2 = Math.floor(Math.random() * 9) + (num + 1);
-                    while (d2 === d1) {
-                        d2 = Math.floor(Math.random() * 9) + (num + 1);
-                    }
-                    n1 = num;
-                    n2 = num;
-                }
-                key = `${n1}/${d1}_vs_${n2}/${d2}`;
-            } while (key === excludeKey && guard < 30);
-
-            const val1 = n1 / d1;
-            const val2 = n2 / d2;
-            const correctSign = val1 > val2 ? '>' : '<';
-
-            return { n1, d1, n2, d2, correctSign, key };
-        }
-
-        function generateFractionCompareQuestions() {
-            const list = [];
-            const used = new Set();
-            while (list.length < 10) {
-                const q = createSingleFractionCompareQuestion();
-                if (!used.has(q.key)) {
-                    used.add(q.key);
-                    list.push(q);
-                }
-            }
-            return list;
-        }
-
-        function initChapter18CompareFractionsGame() {
-            stopQuizTimer();
-            activeFractionCompare = {
-                questions: generateFractionCompareQuestions(),
-                currentIndex: 0,
-                correctCount: 0,
-                levelErrors: 0,
-                isLocked: false
-            };
-
-            const container = document.getElementById('chapter-dynamic-content');
-            container.innerHTML = `
-                <div class="bg-amber-50 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-3.5 sm:p-5 relative overflow-hidden">
-                    <!-- Barra superior -->
-                    <div class="flex items-center justify-between gap-2 mb-3 bg-white border-3 border-slate-900 px-3 py-2 shadow-[3px_3px_0px_#0f172a]">
-                        <span class="bg-pink-500 text-white font-comic-title text-xs sm:text-base px-2.5 py-0.5 border-2 border-slate-900">
-                            COMPARAR FRACCIONS (&gt; O &lt;)
-                        </span>
-                        <span id="frac18-progress-label" class="font-math-digits text-lg sm:text-xl text-slate-900">
-                            1 / 10
-                        </span>
-                    </div>
-
-                    <!-- 10 punts de progrés -->
-                    <div class="grid grid-cols-10 gap-1 sm:gap-1.5 mb-3.5">
-                        ${Array.from({ length: 10 }, (_, i) => `
-                            <div id="frac18-dot-${i}" class="h-3 border-2 border-slate-900 bg-white transition-colors"></div>
-                        `).join('')}
-                    </div>
-
-                    <!-- Parella de fraccions -->
-                    <div id="frac18-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] py-6 px-4 mb-4 relative flex items-center justify-center min-h-[160px]">
-                        <div id="frac18-display" class="flex items-center justify-center gap-5 sm:gap-8">
-                            <!-- Es pinta dinàmicament -->
-                        </div>
-
-                        <!-- Pop-up visual petit de ncha.png o caca.png -->
-                        <div id="frac18-feedback-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center z-30">
-                            <div class="bg-white/95 border-3 border-slate-900 shadow-[4px_4px_0px_#0f172a] rounded-2xl p-2 flex flex-col items-center">
-                                <img id="frac18-feedback-img" src="ncha.png" alt="Resultat" class="w-16 h-16 sm:w-20 sm:h-20 object-contain">
-                                <span id="frac18-feedback-label" class="font-comic-title text-base sm:text-lg mt-0.5 text-slate-900"></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Botons > i < -->
-                    <div class="max-w-sm mx-auto grid grid-cols-2 gap-4">
-                        <button 
-                            type="button" 
-                            data-frac18-sign=">" 
-                            class="comic-btn bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-math-digits text-5xl py-3 cursor-pointer"
-                        >
-                            &gt;
-                        </button>
-                        <button 
-                            type="button" 
-                            data-frac18-sign="<" 
-                            class="comic-btn bg-sky-300 hover:bg-sky-200 text-slate-900 font-math-digits text-5xl py-3 cursor-pointer"
-                        >
-                            &lt;
-                        </button>
-                    </div>
-                </div>
-            `;
-
-            container.querySelectorAll('button[data-frac18-sign]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    handleFrac18Answer(btn.dataset.frac18Sign);
-                });
-            });
-
-            renderCurrentFrac18Question();
-        }
-
-        function renderCurrentFrac18Question() {
-            const q = activeFractionCompare.questions[activeFractionCompare.currentIndex];
-            if (!q) return;
-
-            document.getElementById('frac18-progress-label').textContent = `${activeFractionCompare.currentIndex + 1} / 10`;
-
-            for (let i = 0; i < 10; i++) {
-                const dot = document.getElementById(`frac18-dot-${i}`);
-                if (!dot) continue;
-                if (i === activeFractionCompare.currentIndex) {
-                    dot.classList.add('ring-2', 'ring-pink-500');
-                } else {
-                    dot.classList.remove('ring-2', 'ring-pink-500');
-                }
-            }
-
-            const display = document.getElementById('frac18-display');
-            if (!display) return;
-
-            display.innerHTML = `
-                <div class="flex flex-col items-center bg-amber-50 border-3 border-slate-900 px-5 py-3 rounded-xl shadow-[3px_3px_0px_#0f172a]">
-                    <span class="font-math-digits text-4xl sm:text-5xl text-slate-900 leading-none">${q.n1}</span>
-                    <div class="w-14 border-b-4 border-slate-900 my-2"></div>
-                    <span class="font-math-digits text-4xl sm:text-5xl text-slate-900 leading-none">${q.d1}</span>
-                </div>
-
-                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-100 border-4 border-dashed border-slate-900 flex items-center justify-center font-math-digits text-4xl text-slate-400">
-                    ?
-                </div>
-
-                <div class="flex flex-col items-center bg-amber-50 border-3 border-slate-900 px-5 py-3 rounded-xl shadow-[3px_3px_0px_#0f172a]">
-                    <span class="font-math-digits text-4xl sm:text-5xl text-slate-900 leading-none">${q.n2}</span>
-                    <div class="w-14 border-b-4 border-slate-900 my-2"></div>
-                    <span class="font-math-digits text-4xl sm:text-5xl text-slate-900 leading-none">${q.d2}</span>
-                </div>
-            `;
-        }
-
-        function showFrac18Sticker(isCorrect, onDone) {
-            const overlay = document.getElementById('frac18-feedback-overlay');
-            const img = document.getElementById('frac18-feedback-img');
-            const label = document.getElementById('frac18-feedback-label');
-            const card = document.getElementById('frac18-card');
-
-            img.src = isCorrect ? 'ncha.png' : 'caca.png';
-            label.textContent = isCorrect ? "N'CHA!" : "CACA!";
-            label.className = `font-comic-title text-base sm:text-lg mt-0.5 ${isCorrect ? 'text-emerald-600' : 'text-rose-600'}`;
-
-            overlay.classList.remove('hidden');
-            overlay.classList.remove('feedback-sticker-anim');
-            void overlay.offsetWidth;
-            overlay.classList.add('feedback-sticker-anim');
-
-            if (!isCorrect && card) {
-                card.classList.remove('comic-shake');
-                void card.offsetWidth;
-                card.classList.add('comic-shake');
-            }
-
-            setTimeout(() => {
-                overlay.classList.add('hidden');
-                overlay.classList.remove('feedback-sticker-anim');
-                if (onDone) onDone();
-            }, 950);
-        }
-
-        function handleFrac18Answer(chosenSign) {
-            if (activeFractionCompare.isLocked) return;
-            const q = activeFractionCompare.questions[activeFractionCompare.currentIndex];
-            if (!q) return;
-
-            activeFractionCompare.isLocked = true;
-            const isCorrect = chosenSign === q.correctSign;
-            const dot = document.getElementById(`frac18-dot-${activeFractionCompare.currentIndex}`);
-
-            if (isCorrect) {
-                activeFractionCompare.correctCount++;
-                if (dot) {
-                    dot.classList.remove('bg-white', 'bg-rose-400', 'ring-2', 'ring-pink-500');
-                    dot.classList.add('bg-emerald-400');
-                }
-                document.getElementById('arale-speech').textContent = "N'cha! Ben comparat, Ona!";
-
-                showFrac18Sticker(true, () => {
-                    activeFractionCompare.currentIndex++;
-                    activeFractionCompare.isLocked = false;
-                    if (activeFractionCompare.currentIndex >= activeFractionCompare.questions.length) {
-                        finishFrac18Completed();
-                    } else {
-                        renderCurrentFrac18Question();
-                    }
-                });
-            } else {
-                activeFractionCompare.levelErrors++;
-                userProgress.caques += 1;
-                updateCaquesUI();
-                saveProgressToSupabase('ERRADA_CACA_FRACCIONS_18');
-
-                if (dot) {
-                    dot.classList.remove('bg-white');
-                    dot.classList.add('bg-rose-400');
-                }
-                document.getElementById('arale-speech').textContent = `Ui! Era ${q.n1}/${q.d1} ${q.correctSign} ${q.n2}/${q.d2}. Prova aquesta altra!`;
-
-                showFrac18Sticker(false, () => {
-                    if (activeFractionCompare.levelErrors >= 3) {
-                        finishFrac18TooManyCaques();
-                        return;
-                    }
-                    const replacement = createSingleFractionCompareQuestion(q.key);
-                    activeFractionCompare.questions[activeFractionCompare.currentIndex] = replacement;
-                    activeFractionCompare.isLocked = false;
-                    if (dot) {
-                        dot.classList.remove('bg-rose-400');
-                        dot.classList.add('bg-white');
-                    }
-                    renderCurrentFrac18Question();
-                });
-            }
-        }
-
-        function finishFrac18TooManyCaques() {
-            activeFractionCompare.isLocked = true;
-            const container = document.getElementById('chapter-dynamic-content');
-            const speech = document.getElementById('arale-speech');
-            document.getElementById('btn-complete-chapter').classList.add('hidden');
-            speech.textContent = "S'han acumulat 3 caques en aquest nivell! Has de tornar a començar.";
-
-            container.innerHTML = `
-                <div class="bg-rose-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
-                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
-                        <div class="flex justify-center mb-3">
-                            <img src="caca.png" alt="3 caques" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
-                        </div>
-                        <span class="inline-block bg-rose-500 text-white border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 rotate-1">
-                            3 CAQUES ACUMULADES!
-                        </span>
-                        <p class="text-slate-900 font-bold text-lg mb-4">
-                            Has fet 3 caques en aquest nivell. Cal tornar a començar el nivell!
-                        </p>
-                        <button id="btn-frac18-restart" type="button" class="comic-btn w-full py-3 px-5 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
-                            TORNAR A COMENÇAR EL NIVELL!
-                        </button>
-                    </div>
-                </div>
-            `;
-            document.getElementById('btn-frac18-restart').addEventListener('click', initChapter18CompareFractionsGame);
-        }
-
-        function finishFrac18Completed() {
-            const container = document.getElementById('chapter-dynamic-content');
-            const speech = document.getElementById('arale-speech');
-            const actionsBar = document.getElementById('chapter-actions-bar');
-            document.getElementById('btn-complete-chapter').classList.add('hidden');
-            if (actionsBar) actionsBar.classList.add('hidden');
-
-            speech.textContent = "10 comparacions perfectes i menys de 3 caques! Ja tens una altra peça del manga!";
-
-            container.innerHTML = `
-                <div class="bg-emerald-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
-                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
-                        <div class="flex justify-center mb-3">
-                            <img src="ncha.png" alt="Superat" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
-                        </div>
-                        <span class="inline-block bg-yellow-300 border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 -rotate-1">
-                            RECOMPTE COMPLETAT!
-                        </span>
-                        <p class="text-slate-900 font-bold text-lg sm:text-xl mb-2">
-                            Encerts (N'cha): <span class="text-emerald-600 font-math-digits">${activeFractionCompare.correctCount} / 10</span>
-                        </p>
-                        <p class="text-slate-700 font-bold text-base mb-4">
-                            Caques en aquest nivell: <span class="text-pink-600 font-math-digits">${activeFractionCompare.levelErrors}</span>
-                        </p>
-                        <button id="btn-frac18-get-piece" type="button" class="comic-btn w-full py-3.5 px-5 bg-pink-500 hover:bg-pink-400 text-white font-comic-title text-2xl tracking-wider cursor-pointer">
-                            ACONSEGUIR PEÇA DEL MANGA!
-                        </button>
-                    </div>
-                </div>
-            `;
-
-            document.getElementById('btn-frac18-get-piece').addEventListener('click', () => {
+            document.getElementById('btn-div-get-piece').addEventListener('click', () => {
                 const pieceNum = pickMangaPieceForLevel(selectedPlayChapter);
                 if (!userProgress.collectedPieces.includes(pieceNum)) {
                     userProgress.collectedPieces.push(pieceNum);
@@ -3603,6 +2407,16 @@
                 } else if (e.key === 'Enter') {
                     e.preventDefault();
                     handleVerticalMultCheck();
+                }
+            } else if (currentChapterData.status === 'primary_division') {
+                if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+                if (e.key >= '0' && e.key <= '9') {
+                    handleDivisionDigit(e.key);
+                } else if (e.key === 'Backspace' || e.key === 'Delete') {
+                    handleDivisionBackspace();
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleDivisionCheck();
                 }
             } else if (currentChapterData.status === 'fractions_visual') {
                 if (e.key >= '0' && e.key <= '9') {
@@ -3652,6 +2466,9 @@
             } else if (data.status === 'vertical_mult') {
                 btnComplete.classList.add('hidden');
                 initVerticalMultiplicationGame(data.config);
+            } else if (data.status === 'primary_division') {
+                btnComplete.classList.add('hidden');
+                initPrimaryDivisionGame(data.config);
             } else if (data.status === 'fractions_visual') {
                 btnComplete.classList.add('hidden');
                 initChapter10FractionsGame();
