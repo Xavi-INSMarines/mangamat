@@ -901,17 +901,30 @@
             "obotchaman.png"          // Nivell 20
         ];
 
+        // Configuració dels nivells de taules de multiplicar (sempre 2 taules per nivell)
+        const MULTIPLICATION_LEVELS_CONFIG = {
+            1:  { tables: [3, 4], label: "TAULES DEL 3 I DEL 4" },
+            4:  { tables: [2, 8], label: "TAULES DEL 2 I DEL 8" },
+            7:  { tables: [5, 7], label: "TAULES DEL 5 I DEL 7" },
+            14: { tables: [6, 9], label: "TAULES DEL 6 I DEL 9" }
+        };
+
         const CHAPTERS_DATA = Array.from({ length: TOTAL_CHAPTERS }, (_, idx) => {
             const lvl = idx + 1;
             const avatarFile = CHAPTER_AVATARS[idx];
-            if (lvl === 1) {
+            const multConfig = MULTIPLICATION_LEVELS_CONFIG[lvl];
+
+            if (multConfig) {
+                const [t1, t2] = multConfig.tables;
                 return {
-                    level: 1,
-                    title: "Capítol 1",
-                    characterName: "Dr. Slump",
+                    level: lvl,
+                    title: `Capítol ${lvl}`,
+                    characterName: `Personatge ${lvl}`,
                     avatar: avatarFile,
-                    status: "math_tables_3_4",
-                    speech: "Ona! Resol aquestes 10 multiplicacions de la taula del 3 i del 4 abans que s'acabi el temps!",
+                    status: "math_tables",
+                    tables: multConfig.tables,
+                    badgeLabel: multConfig.label,
+                    speech: `Ona! Resol aquestes 10 multiplicacions de les taules del ${t1} i del ${t2} abans que s'acabi el temps!`,
                     message: ""
                 };
             }
@@ -950,11 +963,13 @@
         ];
 
         // ==========================================
-        // 2. ESTAT DEL REPTE MATEMÀTIC (NIVELL 1)
+        // 2. ESTAT DEL REPTE MATEMÀTIC (TAULES)
         // ==========================================
         let activeQuiz = {
             timerId: null,
             secondsLeft: 120,
+            tables: [3, 4],
+            badgeLabel: "TAULES DEL 3 I DEL 4",
             questions: [],
             currentIndex: 0,
             currentInput: "",
@@ -1209,12 +1224,12 @@
         });
 
         // ==========================================
-        // 3. GENERADOR DE PREGUNTES DEL CAPÍTOL 1
-        //    (TAULA DEL 3 I DEL 4 ALEATÒRIAMENT, MÀXIM X10)
+        // 3. GENERADOR DE PREGUNTES DE TAULES (2 TAULES, 50% CADA UNA, SENSE x1, PRIORITZANT NOMBRES ALTS)
         // ==========================================
         function buildSingleQuestion(tableNum, factorNum, missingPart) {
-            const safeTable = (tableNum === 4) ? 4 : 3;
-            const safeFactor = Math.min(10, Math.max(1, Number(factorNum) || 1));
+            const safeTable = Math.max(2, Number(tableNum) || 3);
+            // Mai per 1 (mínim x2, màxim x10)
+            const safeFactor = Math.min(10, Math.max(2, Number(factorNum) || 2));
             const product = safeTable * safeFactor;
             return {
                 left: String(safeTable),
@@ -1225,50 +1240,69 @@
             };
         }
 
-        function createReplacementQuestion(failedQ) {
-            const tables = [3, 4];
-            const prevTable = Number(failedQ.left);
-            const prevFactor = Number(failedQ.right);
-
-            // Canviem nombres mantenint el mateix tipus de pregunta i factor <= 10
-            let nextTable = tables[Math.floor(Math.random() * tables.length)];
-            let nextFactor = Math.floor(Math.random() * 10) + 1;
-
-            if (nextTable === prevTable && nextFactor === prevFactor) {
-                nextFactor = (prevFactor % 10) + 1;
+        // Selecció ponderada de factors del 2 al 10 que prioritza clarament els nombres alts (6, 7, 8, 9, 10)
+        function pickWeightedHighFactor(excludeFactor = null) {
+            // Pesos creixents per a factors [2, 3, 4, 5, 6, 7, 8, 9, 10]
+            const weightedPool = [
+                2,
+                3,
+                4, 4,
+                5, 5,
+                6, 6, 6, 6,
+                7, 7, 7, 7, 7,
+                8, 8, 8, 8, 8, 8,
+                9, 9, 9, 9, 9, 9,
+                10, 10, 10, 10, 10
+            ];
+            let candidate = weightedPool[Math.floor(Math.random() * weightedPool.length)];
+            if (excludeFactor !== null && candidate === excludeFactor) {
+                const alt = [6, 7, 8, 9, 10].filter(n => n !== excludeFactor);
+                candidate = alt[Math.floor(Math.random() * alt.length)];
             }
-
-            return buildSingleQuestion(nextTable, nextFactor, failedQ.missingPart);
+            return candidate;
         }
 
-        function generateTables3and4Questions(totalCount = 10) {
-            const pool = [];
-            const tables = [3, 4];
+        function createReplacementQuestion(failedQ) {
+            const tables = activeQuiz.tables || [3, 4];
+            const keepTable = Number(failedQ.left);
+            const prevFactor = Number(failedQ.right);
 
-            tables.forEach(t => {
-                for (let f = 1; f <= 10; f++) {
-                    pool.push(buildSingleQuestion(t, f, 'result'));
-                    pool.push(buildSingleQuestion(t, f, 'right'));
+            // Mantenim la mateixa taula perquè es conservi el repartiment 50% / 50% de cada taula
+            const validTable = tables.includes(keepTable) ? keepTable : tables[0];
+            const nextFactor = pickWeightedHighFactor(prevFactor);
+
+            return buildSingleQuestion(validTable, nextFactor, failedQ.missingPart);
+        }
+
+        function generateTwoTablesQuestions(tablesPair = [3, 4], totalCount = 10) {
+            const [tableA, tableB] = tablesPair;
+            const halfCount = Math.floor(totalCount / 2);
+
+            function pickQuestionsForSingleTable(tableNum, countNeeded) {
+                const chosen = [];
+                const usedFactors = new Set();
+
+                while (chosen.length < countNeeded) {
+                    const factor = pickWeightedHighFactor();
+                    if (!usedFactors.has(factor)) {
+                        usedFactors.add(factor);
+                        const missingPart = Math.random() < 0.5 ? 'result' : 'right';
+                        chosen.push(buildSingleQuestion(tableNum, factor, missingPart));
+                    }
                 }
-            });
-
-            // Barreja Fisher-Yates
-            for (let i = pool.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [pool[i], pool[j]] = [pool[j], pool[i]];
+                return chosen;
             }
 
-            const selected = [];
-            const usedSignatures = new Set();
+            // Exactament 50% de la primera taula i 50% de la segona taula (5 + 5 = 10)
+            const selected = [
+                ...pickQuestionsForSingleTable(tableA, halfCount),
+                ...pickQuestionsForSingleTable(tableB, totalCount - halfCount)
+            ];
 
-            for (const q of pool) {
-                if (Number(q.right) > 10) continue;
-                const sig = `${q.left}x${q.right}_${q.missingPart}`;
-                if (!usedSignatures.has(sig)) {
-                    usedSignatures.add(sig);
-                    selected.push(q);
-                    if (selected.length === totalCount) break;
-                }
+            // Barreja Fisher-Yates perquè l'ordre d'aparició sigui aleatori
+            for (let i = selected.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [selected[i], selected[j]] = [selected[j], selected[i]];
             }
 
             return selected;
@@ -1280,12 +1314,14 @@
             return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
         }
 
-        function initChapter1MathGame() {
+        function initChapterMathTablesGame(tablesPair = [3, 4], badgeLabel = "TAULES DEL 3 I DEL 4") {
             stopQuizTimer();
             activeQuiz = {
                 timerId: null,
                 secondsLeft: 120,
-                questions: generateTables3and4Questions(10),
+                tables: tablesPair,
+                badgeLabel: badgeLabel,
+                questions: generateTwoTablesQuestions(tablesPair, 10),
                 currentIndex: 0,
                 currentInput: "",
                 correctCount: 0,
@@ -1300,7 +1336,7 @@
                     <div class="flex items-center justify-between gap-2 mb-4 bg-white border-3 border-slate-900 px-3 py-2 shadow-[3px_3px_0px_#0f172a]">
                         <div class="flex items-center gap-2">
                             <span class="bg-pink-500 text-white font-comic-title text-sm sm:text-base px-2.5 py-0.5 border-2 border-slate-900">
-                                TAULES DEL 3 I DEL 4
+                                ${badgeLabel}
                             </span>
                             <span id="quiz-progress-label" class="font-comic-title text-lg sm:text-xl text-slate-900">
                                 1 / 10
@@ -1580,7 +1616,7 @@
             `;
 
             document.getElementById('btn-restart-3caques').addEventListener('click', () => {
-                initChapter1MathGame();
+                initChapterMathTablesGame(activeQuiz.tables, activeQuiz.badgeLabel);
             });
         }
 
@@ -1705,7 +1741,7 @@
                 `;
 
                 document.getElementById('btn-retry-not-enough').addEventListener('click', () => {
-                    initChapter1MathGame();
+                    initChapterMathTablesGame(activeQuiz.tables, activeQuiz.badgeLabel);
                 });
             }
         }
@@ -1714,7 +1750,7 @@
             activeQuiz.isLocked = true;
             userProgress.caques += 1;
             updateCaquesUI();
-            saveProgressToSupabase('TEMPS_ESGOTAT_CAP_1');
+            saveProgressToSupabase(`TEMPS_ESGOTAT_CAP_${selectedPlayChapter}`);
 
             const container = document.getElementById('chapter-dynamic-content');
             const speech = document.getElementById('arale-speech');
@@ -1742,7 +1778,7 @@
             `;
 
             document.getElementById('btn-retry-chapter-1').addEventListener('click', () => {
-                initChapter1MathGame();
+                initChapterMathTablesGame(activeQuiz.tables, activeQuiz.badgeLabel);
             });
         }
 
@@ -1750,7 +1786,8 @@
         document.addEventListener('keydown', (e) => {
             const gameScreen = document.getElementById('screen-game');
             if (!gameScreen || gameScreen.classList.contains('hidden')) return;
-            if (selectedPlayChapter !== 1) return;
+            const currentChapterData = CHAPTERS_DATA[selectedPlayChapter - 1];
+            if (!currentChapterData || currentChapterData.status !== 'math_tables') return;
 
             if (e.key >= '0' && e.key <= '9') {
                 handleNumpadDigit(e.key);
@@ -1792,11 +1829,11 @@
                 charImg.src = data.avatar;
             }
 
-            if (data.status === 'math_tables_3_4') {
+            if (data.status === 'math_tables') {
                 btnComplete.classList.add('hidden');
-                initChapter1MathGame();
+                initChapterMathTablesGame(data.tables, data.badgeLabel);
             } else {
-                // Capítols 2..20 buits a l'espera del contingut que em passis
+                // Resta de capítols buits a l'espera del contingut que em passis
                 container.innerHTML = `
                     <div class="bg-slate-50 border-4 border-dashed border-slate-900 p-8 sm:p-10 text-center min-h-[180px] flex flex-col items-center justify-center">
                         <span class="font-comic-title text-2xl text-slate-400 tracking-wider">
