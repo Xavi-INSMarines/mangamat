@@ -918,7 +918,11 @@
 
         // Configuració dels nivells de multiplicació vertical de primària
         const VERTICAL_MULT_LEVELS_CONFIG = {
-            2: { topDigits: 2, bottomDigits: 1, totalOps: 5, label: "MULTIPLICAR (2 XIFRES × 1 XIFRA)" }
+            2:  { topDigits: 2, bottomDigits: 1, totalOps: 5, label: "MULTIPLICAR (2 XIFRES × 1 XIFRA)" },
+            5:  { topDigits: 3, bottomDigits: 1, totalOps: 5, label: "MULTIPLICAR (3 XIFRES × 1 XIFRA)" },
+            9:  { topDigits: 4, bottomDigits: 1, totalOps: 5, label: "MULTIPLICAR (4 XIFRES × 1 XIFRA)" },
+            12: { topDigits: 2, bottomDigits: 2, totalOps: 5, label: "MULTIPLICAR (2 XIFRES × 2 XIFRES)" },
+            15: { topDigits: 3, bottomDigits: 2, totalOps: 5, label: "MULTIPLICAR (3 XIFRES × 2 XIFRES)" }
         };
 
         const CHAPTERS_DATA = Array.from({ length: TOTAL_CHAPTERS }, (_, idx) => {
@@ -942,14 +946,17 @@
                 };
             }
             if (vertConfig) {
+                const isTwoBottom = vertConfig.bottomDigits === 2;
                 return {
                     level: lvl,
                     title: `Capítol ${lvl}`,
-                    characterName: `Gatchan`,
+                    characterName: `Personatge ${lvl}`,
                     avatar: avatarFile,
                     status: "vertical_mult",
                     config: vertConfig,
-                    speech: `Kupipi! Fes aquestes ${vertConfig.totalOps} multiplicacions col·locades! Recorda apuntar a dalt la que t'emportes si et passes de 9!`,
+                    speech: isTwoBottom
+                        ? `Ona! Fes aquestes ${vertConfig.totalOps} multiplicacions de ${vertConfig.topDigits} xifres per 2 xifres: primer la fila de les unitats, després la de les desenes i al final suma les dues files!`
+                        : `Ona! Fes aquestes ${vertConfig.totalOps} multiplicacions de ${vertConfig.topDigits} xifres per 1 xifra! Recorda apuntar a dalt la que portes ("Porte") si et passes de 9!`,
                     message: ""
                 };
             }
@@ -988,30 +995,15 @@
         ];
 
         // ==========================================
-        // 2. ESTAT DEL REPTE MATEMÀTIC (TAULES)
-        // ==========================================
-        let activeQuiz = {
-            timerId: null,
-            secondsLeft: 120,
-            tables: [3, 4],
-            badgeLabel: "TAULES DEL 3 I DEL 4",
-            questions: [],
-            currentIndex: 0,
-            currentInput: "",
-            correctCount: 0,
-            levelErrors: 0,
-            isLocked: false
-        };
-
-        // ==========================================
-        // 2B. ESTAT DE MULTIPLICACIÓ VERTICAL (CAP. 2)
+        // 2B. ESTAT DE MULTIPLICACIÓ VERTICAL (CAP. 2, 5, 9, 12, 15)
         // ==========================================
         let activeVerticalMult = {
             config: { topDigits: 2, bottomDigits: 1, totalOps: 5, label: "" },
             operations: [],
             currentIndex: 0,
-            activeField: 'units',
-            values: { carry: '', hundreds: '', tens: '', units: '' },
+            activeField: '',
+            fieldOrder: [],
+            values: {},
             correctCount: 0,
             levelErrors: 0,
             isLocked: false,
@@ -1264,602 +1256,140 @@
         });
 
         // ==========================================
-        // 3. GENERADOR DE PREGUNTES DE TAULES (2 TAULES, 50% CADA UNA, SENSE x1, PRIORITZANT NOMBRES ALTS)
+        // 3B. MULTIPLICACIÓ VERTICAL GENERALITZADA DE PRIMÀRIA
+        // (CAP. 2: 2×1, CAP. 5: 3×1, CAP. 9: 4×1, CAP. 12: 2×2, CAP. 15: 3×2)
         // ==========================================
-        function buildSingleQuestion(tableNum, factorNum, missingPart) {
-            const safeTable = Math.max(2, Number(tableNum) || 3);
-            const safeFactor = Math.min(10, Math.max(2, Number(factorNum) || 2));
-            const product = safeTable * safeFactor;
+        function getDigitsRightToLeft(num) {
+            return String(num).split('').reverse().map(Number);
+        }
+
+        function computePartialRowSteps(topNum, digitBottom) {
+            const topDigitsRTL = getDigitsRightToLeft(topNum);
+            const carries = [];
+            const rowDigitsRTL = [];
+            let carry = 0;
+
+            for (let i = 0; i < topDigitsRTL.length; i++) {
+                const prod = topDigitsRTL[i] * digitBottom + carry;
+                rowDigitsRTL.push(prod % 10);
+                carry = Math.floor(prod / 10);
+                if (i < topDigitsRTL.length - 1) {
+                    carries.push(carry);
+                }
+            }
+            if (carry > 0) {
+                rowDigitsRTL.push(carry);
+            }
+
             return {
-                left: String(safeTable),
-                right: String(safeFactor),
-                result: String(product),
-                missingPart: missingPart === 'right' ? 'right' : 'result',
-                answer: missingPart === 'right' ? safeFactor : product
+                partialProduct: topNum * digitBottom,
+                rowDigitsRTL,
+                carriesRTL: carries // índex i correspon a la columna i+1 des de la dreta
             };
         }
 
-        function pickWeightedHighFactor(excludeFactor = null) {
-            const weightedPool = [
-                2,
-                3,
-                4, 4,
-                5, 5,
-                6, 6, 6, 6,
-                7, 7, 7, 7, 7,
-                8, 8, 8, 8, 8, 8,
-                9, 9, 9, 9, 9, 9,
-                10, 10, 10, 10, 10
-            ];
-            let candidate = weightedPool[Math.floor(Math.random() * weightedPool.length)];
-            if (excludeFactor !== null && candidate === excludeFactor) {
-                const alt = [6, 7, 8, 9, 10].filter(n => n !== excludeFactor);
-                candidate = alt[Math.floor(Math.random() * alt.length)];
-            }
-            return candidate;
-        }
-
-        function createReplacementQuestion(failedQ) {
-            const tables = activeQuiz.tables || [3, 4];
-            const keepTable = Number(failedQ.left);
-            const prevFactor = Number(failedQ.right);
-
-            const validTable = tables.includes(keepTable) ? keepTable : tables[0];
-            const nextFactor = pickWeightedHighFactor(prevFactor);
-
-            return buildSingleQuestion(validTable, nextFactor, failedQ.missingPart);
-        }
-
-        function generateTwoTablesQuestions(tablesPair = [3, 4], totalCount = 10) {
-            const [tableA, tableB] = tablesPair;
-            const halfCount = Math.floor(totalCount / 2);
-
-            function pickQuestionsForSingleTable(tableNum, countNeeded) {
-                const chosen = [];
-                const usedFactors = new Set();
-
-                while (chosen.length < countNeeded) {
-                    const factor = pickWeightedHighFactor();
-                    if (!usedFactors.has(factor)) {
-                        usedFactors.add(factor);
-                        const missingPart = Math.random() < 0.5 ? 'result' : 'right';
-                        chosen.push(buildSingleQuestion(tableNum, factor, missingPart));
-                    }
-                }
-                return chosen;
-            }
-
-            const selected = [
-                ...pickQuestionsForSingleTable(tableA, halfCount),
-                ...pickQuestionsForSingleTable(tableB, totalCount - halfCount)
-            ];
-
-            for (let i = selected.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [selected[i], selected[j]] = [selected[j], selected[i]];
-            }
-
-            return selected;
-        }
-
-        function formatSecondsMMSS(totalSec) {
-            const mins = Math.floor(totalSec / 60);
-            const secs = totalSec % 60;
-            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-        }
-
-        function initChapterMathTablesGame(tablesPair = [3, 4], badgeLabel = "TAULES DEL 3 I DEL 4") {
-            stopQuizTimer();
-            activeQuiz = {
-                timerId: null,
-                secondsLeft: 120,
-                tables: tablesPair,
-                badgeLabel: badgeLabel,
-                questions: generateTwoTablesQuestions(tablesPair, 10),
-                currentIndex: 0,
-                currentInput: "",
-                correctCount: 0,
-                levelErrors: 0,
-                isLocked: false
-            };
-
-            const container = document.getElementById('chapter-dynamic-content');
-            container.innerHTML = `
-                <div class="bg-amber-50 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-4 sm:p-5 relative overflow-hidden">
-                    <!-- Barra superior: Progrés de preguntes + Rellotge 2:00 -->
-                    <div class="flex items-center justify-between gap-2 mb-4 bg-white border-3 border-slate-900 px-3 py-2 shadow-[3px_3px_0px_#0f172a]">
-                        <div class="flex items-center gap-2">
-                            <span class="bg-pink-500 text-white font-comic-title text-sm sm:text-base px-2.5 py-0.5 border-2 border-slate-900">
-                                ${badgeLabel}
-                            </span>
-                            <span id="quiz-progress-label" class="font-math-digits text-lg sm:text-xl text-slate-900">
-                                1 / 10
-                            </span>
-                        </div>
-
-                        <div id="quiz-timer-box" class="bg-yellow-300 border-2 border-slate-900 px-3 py-0.5 font-comic-title text-lg sm:text-xl text-slate-900 flex items-center gap-1.5">
-                            <span>TEMPS:</span>
-                            <span id="quiz-timer-text" class="font-math-digits">02:00</span>
-                        </div>
-                    </div>
-
-                    <!-- Barra visual dels 10 punts -->
-                    <div id="quiz-dots-bar" class="grid grid-cols-10 gap-1.5 mb-4">
-                        ${Array.from({ length: 10 }, (_, i) => `
-                            <div id="quiz-dot-${i}" class="h-2.5 border-2 border-slate-900 bg-white transition-colors"></div>
-                        `).join('')}
-                    </div>
-
-                    <!-- Zona de l'operació matemàtica -->
-                    <div id="quiz-equation-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-5 sm:p-6 mb-4 text-center relative min-h-[124px] flex items-center justify-center">
-                        <div id="quiz-equation-display" class="font-math-digits text-4xl sm:text-6xl text-slate-900 tracking-wide flex items-center justify-center gap-2 sm:gap-3 flex-wrap">
-                            <!-- Es pinta dinàmicament -->
-                        </div>
-
-                        <!-- Pop-up visual petit de ncha.png (encert) o caca.png (errada) -->
-                        <div id="quiz-feedback-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center z-30">
-                            <div class="bg-white/95 border-3 border-slate-900 shadow-[4px_4px_0px_#0f172a] rounded-2xl p-2 flex flex-col items-center">
-                                <img id="quiz-feedback-img" src="ncha.png" alt="Resultat" class="w-16 h-16 sm:w-20 sm:h-20 object-contain">
-                                <span id="quiz-feedback-label" class="font-comic-title text-base sm:text-lg mt-0.5 text-slate-900"></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Teclat numèric del 0 al 9 + Esborrar + Comprovar -->
-                    <div class="max-w-sm mx-auto">
-                        <div class="grid grid-cols-5 gap-2 mb-2.5">
-                            ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(num => `
-                                <button 
-                                    type="button" 
-                                    data-numpad="${num}"
-                                    class="comic-btn bg-white hover:bg-yellow-200 active:bg-yellow-300 text-slate-900 font-math-digits text-2xl sm:text-3xl py-2.5 sm:py-3 cursor-pointer"
-                                >
-                                    ${num}
-                                </button>
-                            `).join('')}
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-2.5">
-                            <button 
-                                id="btn-numpad-clear" 
-                                type="button" 
-                                class="comic-btn bg-rose-200 hover:bg-rose-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2.5 cursor-pointer"
-                            >
-                                &lt;- ESBORRAR
-                            </button>
-                            <button 
-                                id="btn-numpad-check" 
-                                type="button" 
-                                class="comic-btn bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2.5 cursor-pointer"
-                            >
-                                COMPROVAR!
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            `;
-
-            container.querySelectorAll('button[data-numpad]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    handleNumpadDigit(btn.dataset.numpad);
-                });
-            });
-
-            document.getElementById('btn-numpad-clear').addEventListener('click', handleNumpadBackspace);
-            document.getElementById('btn-numpad-check').addEventListener('click', handleQuizCheckAnswer);
-
-            renderCurrentQuizQuestion();
-            startQuizCountdown();
-        }
-
-        function startQuizCountdown() {
-            stopQuizTimer();
-            const timerText = document.getElementById('quiz-timer-text');
-            const timerBox = document.getElementById('quiz-timer-box');
-
-            activeQuiz.timerId = setInterval(() => {
-                activeQuiz.secondsLeft--;
-                if (timerText) {
-                    timerText.textContent = formatSecondsMMSS(Math.max(0, activeQuiz.secondsLeft));
-                }
-                if (activeQuiz.secondsLeft <= 20 && timerBox) {
-                    timerBox.classList.remove('bg-yellow-300');
-                    timerBox.classList.add('bg-rose-400', 'text-white');
-                }
-                if (activeQuiz.secondsLeft <= 0) {
-                    stopQuizTimer();
-                    finishQuizTimeUp();
-                }
-            }, 1000);
-        }
-
-        function renderCurrentQuizQuestion() {
-            const q = activeQuiz.questions[activeQuiz.currentIndex];
-            if (!q) return;
-
-            const progressLabel = document.getElementById('quiz-progress-label');
-            const eqDisplay = document.getElementById('quiz-equation-display');
-
-            if (progressLabel) {
-                progressLabel.textContent = `${activeQuiz.currentIndex + 1} / ${activeQuiz.questions.length}`;
-            }
-
-            for (let i = 0; i < activeQuiz.questions.length; i++) {
-                const dot = document.getElementById(`quiz-dot-${i}`);
-                if (!dot) continue;
-                if (i === activeQuiz.currentIndex) {
-                    dot.classList.add('ring-2', 'ring-pink-500');
-                } else {
-                    dot.classList.remove('ring-2', 'ring-pink-500');
-                }
-            }
-
-            if (q.missingPart === 'right') {
-                const answerSlot = activeQuiz.currentInput
-                    ? `<span class="inline-block min-w-[2.6rem] px-2 py-0.5 bg-yellow-200 border-3 border-slate-900 text-pink-600 rounded font-math-digits">${activeQuiz.currentInput}</span>`
-                    : `<span class="inline-block min-w-[2.6rem] px-2 py-0.5 bg-amber-100 border-3 border-dashed border-slate-900 text-slate-500 rounded font-math-digits">?</span>`;
-                eqDisplay.innerHTML = `<span>${q.left}</span> <span>&times;</span> ${answerSlot} <span>=</span> <span>${q.result}</span>`;
-            } else {
-                const answerSlot = activeQuiz.currentInput
-                    ? `<span class="inline-block min-w-[3.4rem] px-2 py-0.5 bg-yellow-200 border-3 border-slate-900 text-pink-600 rounded font-math-digits">${activeQuiz.currentInput}</span>`
-                    : `<span class="inline-block min-w-[3.4rem] px-2 py-0.5 bg-amber-100 border-3 border-dashed border-slate-900 text-slate-500 rounded font-math-digits">?</span>`;
-                eqDisplay.innerHTML = `<span>${q.left}</span> <span>&times;</span> <span>${q.right}</span> <span>=</span> ${answerSlot}`;
-            }
-        }
-
-        function handleNumpadDigit(digit) {
-            if (activeQuiz.isLocked) return;
-            if (activeQuiz.currentInput.length >= 3) return;
-            activeQuiz.currentInput += String(digit);
-            renderCurrentQuizQuestion();
-        }
-
-        function handleNumpadBackspace() {
-            if (activeQuiz.isLocked) return;
-            activeQuiz.currentInput = activeQuiz.currentInput.slice(0, -1);
-            renderCurrentQuizQuestion();
-        }
-
-        function showQuizStickerFeedback(isCorrect, onDone) {
-            const overlay = document.getElementById('quiz-feedback-overlay');
-            const img = document.getElementById('quiz-feedback-img');
-            const label = document.getElementById('quiz-feedback-label');
-            const card = document.getElementById('quiz-equation-card');
-
-            if (!overlay || !img || !label) {
-                if (onDone) onDone();
-                return;
-            }
-
-            img.src = isCorrect ? 'ncha.png' : 'caca.png';
-            label.textContent = isCorrect ? "N'CHA!" : "CACA!";
-            label.className = `font-comic-title text-base sm:text-lg mt-0.5 ${isCorrect ? 'text-emerald-600' : 'text-rose-600'}`;
-
-            overlay.classList.remove('hidden');
-            overlay.classList.remove('feedback-sticker-anim');
-            void overlay.offsetWidth;
-            overlay.classList.add('feedback-sticker-anim');
-
-            if (!isCorrect && card) {
-                card.classList.remove('comic-shake');
-                void card.offsetWidth;
-                card.classList.add('comic-shake');
-            }
-
-            setTimeout(() => {
-                overlay.classList.add('hidden');
-                overlay.classList.remove('feedback-sticker-anim');
-                if (onDone) onDone();
-            }, 950);
-        }
-
-        function handleQuizCheckAnswer() {
-            if (activeQuiz.isLocked) return;
-            if (activeQuiz.currentInput === "") return;
-
-            const q = activeQuiz.questions[activeQuiz.currentIndex];
-            if (!q) return;
-
-            activeQuiz.isLocked = true;
-            const userVal = parseInt(activeQuiz.currentInput, 10);
-            const isCorrect = userVal === q.answer;
-            const dot = document.getElementById(`quiz-dot-${activeQuiz.currentIndex}`);
-
-            if (isCorrect) {
-                activeQuiz.correctCount++;
-                if (dot) {
-                    dot.classList.remove('bg-white', 'bg-rose-400', 'ring-2', 'ring-pink-500');
-                    dot.classList.add('bg-emerald-400');
-                }
-                document.getElementById('arale-speech').textContent = "N'cha! Molt bé, Ona!";
-
-                showQuizStickerFeedback(true, () => {
-                    activeQuiz.currentIndex++;
-                    activeQuiz.currentInput = "";
-                    activeQuiz.isLocked = false;
-
-                    if (activeQuiz.currentIndex >= activeQuiz.questions.length) {
-                        stopQuizTimer();
-                        finishQuizCompleted();
-                    } else {
-                        renderCurrentQuizQuestion();
-                    }
-                });
-            } else {
-                activeQuiz.levelErrors++;
-                userProgress.caques += 1;
-                updateCaquesUI();
-                saveProgressToSupabase('ERRADA_CACA');
-
-                if (dot) {
-                    dot.classList.remove('bg-white');
-                    dot.classList.add('bg-rose-400');
-                }
-                document.getElementById('arale-speech').textContent = `Oh no, una caca! Et poso una altra pregunta semblant.`;
-
-                showQuizStickerFeedback(false, () => {
-                    if (activeQuiz.levelErrors >= 3) {
-                        stopQuizTimer();
-                        finishQuizTooManyCaques();
-                        return;
-                    }
-
-                    activeQuiz.questions[activeQuiz.currentIndex] = createReplacementQuestion(q);
-                    if (dot) {
-                        dot.classList.remove('bg-rose-400');
-                        dot.classList.add('bg-white');
-                    }
-                    activeQuiz.currentInput = "";
-                    activeQuiz.isLocked = false;
-                    renderCurrentQuizQuestion();
-                });
-            }
-        }
-
-        function finishQuizTooManyCaques() {
-            activeQuiz.isLocked = true;
-            const container = document.getElementById('chapter-dynamic-content');
-            const speech = document.getElementById('arale-speech');
-            const btnComplete = document.getElementById('btn-complete-chapter');
-            btnComplete.classList.add('hidden');
-
-            speech.textContent = "S'han acumulat 3 caques en aquest nivell! Has de tornar a començar el nivell.";
-
-            container.innerHTML = `
-                <div class="bg-rose-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
-                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
-                        <div class="flex justify-center mb-3">
-                            <img src="caca.png" alt="3 caques" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
-                        </div>
-                        <span class="inline-block bg-rose-500 text-white border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 rotate-1">
-                            3 CAQUES ACUMULADES!
-                        </span>
-                        <p class="text-slate-900 font-bold text-lg mb-4">
-                            Has fet 3 caques en aquest nivell. Cal tornar a començar el nivell!
-                        </p>
-                        <button id="btn-restart-3caques" type="button" class="comic-btn w-full py-3 px-5 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
-                            TORNAR A COMENÇAR EL NIVELL!
-                        </button>
-                    </div>
-                </div>
-            `;
-
-            document.getElementById('btn-restart-3caques').addEventListener('click', () => {
-                initChapterMathTablesGame(activeQuiz.tables, activeQuiz.badgeLabel);
-            });
-        }
-
-        function pickMangaPieceForLevel(levelNum) {
-            if (levelNum === 1) {
-                return 1;
-            }
-            const remaining = [];
-            for (let p = 1; p <= TOTAL_CHAPTERS; p++) {
-                if (!userProgress.collectedPieces.includes(p)) {
-                    remaining.push(p);
-                }
-            }
-            if (remaining.length === 0) {
-                return ((levelNum - 1) % TOTAL_CHAPTERS) + 1;
-            }
-            return remaining[Math.floor(Math.random() * remaining.length)];
-        }
-
-        function showTemporaryMangaPieceAndReturnMap(pieceNum) {
-            stopQuizTimer();
-            const container = document.getElementById('chapter-dynamic-content');
-            const actionsBar = document.getElementById('chapter-actions-bar');
-            const speech = document.getElementById('arale-speech');
-
-            if (actionsBar) actionsBar.classList.add('hidden');
-            speech.textContent = `Has aconseguit la peça ${pieceNum} del manga!`;
-
-            container.innerHTML = `
-                <div class="bg-pink-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg manga-panel-enter">
-                    <div class="bg-white border-3 border-slate-900 p-4 shadow-[4px_4px_0px_#0f172a] inline-flex flex-col items-center">
-                        <span class="bg-yellow-300 border-2 border-slate-900 font-comic-title text-lg px-3 py-0.5 mb-3">
-                            PEÇA ${pieceNum} DEL MANGA!
-                        </span>
-                        <img 
-                            src="piece${pieceNum}.png" 
-                            alt="Peça ${pieceNum} del manga" 
-                            class="w-48 h-64 sm:w-56 sm:h-72 object-contain border-3 border-slate-900 bg-slate-50"
-                            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
-                        >
-                        <div class="hidden w-48 h-64 flex items-center justify-center border-3 border-slate-900 bg-yellow-100 font-comic-title text-3xl text-pink-600">
-                            PEÇA ${pieceNum}
-                        </div>
-                    </div>
-                </div>
-            `;
-
-            setTimeout(() => {
-                if (actionsBar) actionsBar.classList.remove('hidden');
-                openMapScreen();
-            }, 2200);
-        }
-
-        function finishQuizCompleted() {
-            const container = document.getElementById('chapter-dynamic-content');
-            const speech = document.getElementById('arale-speech');
-            const actionsBar = document.getElementById('chapter-actions-bar');
-            const btnComplete = document.getElementById('btn-complete-chapter');
-            btnComplete.classList.add('hidden');
-
-            const passedWithCondition = activeQuiz.correctCount === 10 && activeQuiz.levelErrors < 3;
-
-            if (passedWithCondition) {
-                if (actionsBar) actionsBar.classList.add('hidden');
-                speech.textContent = "10 n'chas i menys de 3 caques! Ja pots aconseguir la peça del manga!";
-
-                container.innerHTML = `
-                    <div class="bg-emerald-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
-                        <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
-                            <div class="flex justify-center mb-3">
-                                <img src="ncha.png" alt="Superat" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
-                            </div>
-                            <span class="inline-block bg-yellow-300 border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 -rotate-1">
-                                RECOMPTE COMPLETAT!
-                            </span>
-                            <p class="text-slate-900 font-bold text-lg sm:text-xl mb-2">
-                                Encerts (N'cha): <span class="text-emerald-600 font-math-digits">${activeQuiz.correctCount} / 10</span>
-                            </p>
-                            <p class="text-slate-700 font-bold text-base mb-4">
-                                Caques en aquest nivell: <span class="text-pink-600 font-math-digits">${activeQuiz.levelErrors}</span>
-                            </p>
-                            <button id="btn-get-manga-piece" type="button" class="comic-btn w-full py-3.5 px-5 bg-pink-500 hover:bg-pink-400 text-white font-comic-title text-2xl tracking-wider cursor-pointer">
-                                ACONSEGUIR PEÇA DEL MANGA!
-                            </button>
-                        </div>
-                    </div>
-                `;
-
-                document.getElementById('btn-get-manga-piece').addEventListener('click', () => {
-                    const pieceNum = pickMangaPieceForLevel(selectedPlayChapter);
-                    if (!userProgress.collectedPieces.includes(pieceNum)) {
-                        userProgress.collectedPieces.push(pieceNum);
-                    }
-                    if (selectedPlayChapter >= userProgress.currentLevel && userProgress.currentLevel <= TOTAL_CHAPTERS) {
-                        lastAnimatedFromLevel = selectedPlayChapter;
-                        userProgress.currentLevel = selectedPlayChapter + 1;
-                    }
-                    saveProgressToSupabase(`PECA_${pieceNum}_ACONSEGUIDA`);
-                    showTemporaryMangaPieceAndReturnMap(pieceNum);
-                });
-            } else {
-                if (actionsBar) actionsBar.classList.remove('hidden');
-                speech.textContent = "Cal aconseguir 10 encerts i menys de 3 caques per guanyar la peça del manga. Tornem-hi!";
-
-                container.innerHTML = `
-                    <div class="bg-amber-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
-                        <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
-                            <span class="inline-block bg-amber-300 border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2">
-                                RECOMPTE DEL NIVELL
-                            </span>
-                            <p class="text-slate-900 font-bold text-lg mb-1">
-                                Encerts (N'cha): <span class="text-emerald-600 font-math-digits">${activeQuiz.correctCount} / 10</span>
-                            </p>
-                            <p class="text-slate-700 font-bold text-base mb-4">
-                                Caques en aquest nivell: <span class="text-pink-600 font-math-digits">${activeQuiz.levelErrors}</span>
-                            </p>
-                            <button id="btn-retry-not-enough" type="button" class="comic-btn w-full py-3 px-5 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
-                                TORNAR A COMENÇAR EL NIVELL!
-                            </button>
-                        </div>
-                    </div>
-                `;
-
-                document.getElementById('btn-retry-not-enough').addEventListener('click', () => {
-                    initChapterMathTablesGame(activeQuiz.tables, activeQuiz.badgeLabel);
-                });
-            }
-        }
-
-        function finishQuizTimeUp() {
-            activeQuiz.isLocked = true;
-            userProgress.caques += 1;
-            updateCaquesUI();
-            saveProgressToSupabase(`TEMPS_ESGOTAT_CAP_${selectedPlayChapter}`);
-
-            const container = document.getElementById('chapter-dynamic-content');
-            const speech = document.getElementById('arale-speech');
-            document.getElementById('btn-complete-chapter').classList.add('hidden');
-
-            speech.textContent = "S'ha acabat el temps! Torna a començar el nivell!";
-
-            container.innerHTML = `
-                <div class="bg-rose-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
-                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
-                        <div class="flex justify-center mb-3">
-                            <img src="caca.png" alt="Temps esgotat" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
-                        </div>
-                        <span class="inline-block bg-rose-500 text-white border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 rotate-1">
-                            TEMPS ESGOTAT!
-                        </span>
-                        <p class="text-slate-900 font-bold text-lg mb-4">
-                            S'ha acabat el temps de 2 minuts. Cal tornar a començar el nivell!
-                        </p>
-                        <button id="btn-retry-chapter-1" type="button" class="comic-btn w-full py-3 px-5 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
-                            TORNAR A COMENÇAR EL NIVELL!
-                        </button>
-                    </div>
-                </div>
-            `;
-
-            document.getElementById('btn-retry-chapter-1').addEventListener('click', () => {
-                initChapterMathTablesGame(activeQuiz.tables, activeQuiz.badgeLabel);
-            });
-        }
-
-        // ==========================================
-        // 3B. MULTIPLICACIÓ VERTICAL DE PRIMÀRIA (CAPÍTOL 2: 2 XIFRES × 1 XIFRA)
-        // ==========================================
-        function createSingleVerticalMultOp(excludeTop = null) {
-            let topNum = 18;
-            let bottomNum = 3;
+        function createSingleVerticalMultOp(config, excludeTop = null) {
+            const topDigitsCount = config.topDigits || 2;
+            const bottomDigitsCount = config.bottomDigits || 1;
+
+            const minTop = Math.pow(10, topDigitsCount - 1) + 2;
+            const maxTop = Math.pow(10, topDigitsCount) - 1;
+            const minBottom = bottomDigitsCount === 1 ? 2 : 12;
+            const maxBottom = bottomDigitsCount === 1 ? 9 : 98;
+
+            let topNum = minTop;
+            let bottomNum = minBottom;
             let guard = 0;
 
             do {
                 guard++;
-                // Nombre de 2 xifres (del 12 al 98, sense acabar en 0)
-                const tens = Math.floor(Math.random() * 8) + 1; // 1..8
-                const units = Math.floor(Math.random() * 8) + 2; // 2..9
-                topNum = tens * 10 + units;
-                bottomNum = Math.floor(Math.random() * 8) + 2; // 2..9
-            } while (topNum === excludeTop && guard < 20);
+                topNum = Math.floor(Math.random() * (maxTop - minTop + 1)) + minTop;
+                bottomNum = Math.floor(Math.random() * (maxBottom - minBottom + 1)) + minBottom;
+            } while ((topNum === excludeTop || topNum % 10 === 0 || bottomNum % 10 === 0) && guard < 30);
 
-            const uTop = topNum % 10;
-            const dTop = Math.floor(topNum / 10);
+            const topRTL = getDigitsRightToLeft(topNum);
+            const bottomRTL = getDigitsRightToLeft(bottomNum);
+            const totalProduct = topNum * bottomNum;
+            const finalRTL = getDigitsRightToLeft(totalProduct);
 
-            const prodUnits = uTop * bottomNum;
-            const expectedCarry = Math.floor(prodUnits / 10);
-            const expectedUnits = prodUnits % 10;
+            const stepUnits = computePartialRowSteps(topNum, bottomRTL[0]);
+            const stepTens = bottomDigitsCount === 2 ? computePartialRowSteps(topNum, bottomRTL[1]) : null;
 
-            const prodTensTotal = dTop * bottomNum + expectedCarry;
-            const expectedTens = prodTensTotal % 10;
-            const expectedHundreds = Math.floor(prodTensTotal / 10);
+            const numCols = Math.max(
+                finalRTL.length,
+                topRTL.length + 1
+            );
+
+            // Construïm tots els camps editables i el seu ordre natural de dreta a esquerra
+            const expectedMap = {};
+            const fieldOrder = [];
+            const carryColsUnits = {}; // colIndex -> carryDigit
+            const carryColsTens = {};  // colIndex -> carryDigit
+
+            // 1) Primera fila de resultat (producte per les unitats de baix) + "Porte"
+            for (let c = 0; c < stepUnits.rowDigitsRTL.length; c++) {
+                const fKey = `r1_c${c}`;
+                expectedMap[fKey] = String(stepUnits.rowDigitsRTL[c]);
+                fieldOrder.push(fKey);
+
+                // Si aquesta columna genera una que portem per a la següent columna (c + 1)
+                if (c < stepUnits.carriesRTL.length && stepUnits.carriesRTL[c] > 0) {
+                    const carryKey = `carry1_c${c + 1}`;
+                    expectedMap[carryKey] = String(stepUnits.carriesRTL[c]);
+                    carryColsUnits[c + 1] = carryKey;
+                    fieldOrder.push(carryKey);
+                }
+            }
+
+            // 2) Si hi ha 2 xifres a baix: segona fila (desplaçada 1 posició a l'esquerra, amb 0 a c0) + suma final
+            if (bottomDigitsCount === 2 && stepTens) {
+                // La casella c0 de la segona fila pot ser 0 o buida (l'omplim amb 0 fix perquè sigui clar)
+                for (let c = 0; c < stepTens.rowDigitsRTL.length; c++) {
+                    const colIdx = c + 1;
+                    const fKey = `r2_c${colIdx}`;
+                    expectedMap[fKey] = String(stepTens.rowDigitsRTL[c]);
+                    fieldOrder.push(fKey);
+
+                    if (c < stepTens.carriesRTL.length && stepTens.carriesRTL[c] > 0) {
+                        const carryKey = `carry2_c${colIdx + 1}`;
+                        expectedMap[carryKey] = String(stepTens.carriesRTL[c]);
+                        carryColsTens[colIdx + 1] = carryKey;
+                        fieldOrder.push(carryKey);
+                    }
+                }
+
+                // 3) Fila final de suma de les dues files anteriors
+                for (let c = 0; c < finalRTL.length; c++) {
+                    const fKey = `sum_c${c}`;
+                    expectedMap[fKey] = String(finalRTL[c]);
+                    fieldOrder.push(fKey);
+                }
+            }
 
             return {
                 topNum,
                 bottomNum,
-                uTop,
-                dTop,
-                prodUnits,
-                prodTensTotal,
-                hasCarry: expectedCarry > 0,
-                hasHundreds: expectedHundreds > 0,
-                expectedCarry: String(expectedCarry),
-                expectedUnits: String(expectedUnits),
-                expectedTens: String(expectedTens),
-                expectedHundreds: expectedHundreds > 0 ? String(expectedHundreds) : ''
+                topDigitsCount,
+                bottomDigitsCount,
+                totalProduct,
+                topRTL,
+                bottomRTL,
+                finalRTL,
+                stepUnits,
+                stepTens,
+                numCols,
+                carryColsUnits,
+                carryColsTens,
+                expectedMap,
+                fieldOrder
             };
         }
 
-        function generateVerticalMultOperations(count = 5) {
+        function generateVerticalMultOperations(config, count = 5) {
             const ops = [];
             const usedTops = new Set();
             while (ops.length < count) {
-                const op = createSingleVerticalMultOp();
+                const op = createSingleVerticalMultOp(config);
                 if (!usedTops.has(op.topNum)) {
                     usedTops.add(op.topNum);
                     ops.push(op);
@@ -1871,12 +1401,16 @@
         function initVerticalMultiplicationGame(config) {
             stopQuizTimer();
             const totalOps = config.totalOps || 5;
+            const operations = generateVerticalMultOperations(config, totalOps);
+            const firstOp = operations[0];
+
             activeVerticalMult = {
                 config,
-                operations: generateVerticalMultOperations(totalOps),
+                operations,
                 currentIndex: 0,
-                activeField: 'units',
-                values: { carry: '', hundreds: '', tens: '', units: '' },
+                activeField: firstOp.fieldOrder[0],
+                fieldOrder: firstOp.fieldOrder,
+                values: {},
                 correctCount: 0,
                 levelErrors: 0,
                 isLocked: false,
@@ -1885,10 +1419,10 @@
 
             const container = document.getElementById('chapter-dynamic-content');
             container.innerHTML = `
-                <div class="bg-amber-50 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-4 sm:p-5 relative overflow-hidden">
+                <div class="bg-amber-50 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-3.5 sm:p-5 relative overflow-hidden">
                     <!-- Barra superior: Progrés de les 5 multiplicacions -->
-                    <div class="flex items-center justify-between gap-2 mb-4 bg-white border-3 border-slate-900 px-3 py-2 shadow-[3px_3px_0px_#0f172a]">
-                        <span class="bg-sky-400 text-slate-900 font-comic-title text-sm sm:text-base px-2.5 py-0.5 border-2 border-slate-900">
+                    <div class="flex items-center justify-between gap-2 mb-3 bg-white border-3 border-slate-900 px-3 py-2 shadow-[3px_3px_0px_#0f172a]">
+                        <span class="bg-sky-400 text-slate-900 font-comic-title text-xs sm:text-base px-2.5 py-0.5 border-2 border-slate-900">
                             ${config.label}
                         </span>
                         <span id="vmult-progress-label" class="font-math-digits text-lg sm:text-xl text-slate-900">
@@ -1897,14 +1431,14 @@
                     </div>
 
                     <!-- Punts de progrés -->
-                    <div class="grid grid-cols-5 gap-2 mb-4">
+                    <div class="grid grid-cols-5 gap-2 mb-3.5">
                         ${Array.from({ length: totalOps }, (_, i) => `
                             <div id="vmult-dot-${i}" class="h-3 border-2 border-slate-900 bg-white transition-colors"></div>
                         `).join('')}
                     </div>
 
                     <!-- Quadre de l'operació col·locada estil primària -->
-                    <div id="vmult-board-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-4 sm:p-6 mb-4 relative flex flex-col items-center justify-center">
+                    <div id="vmult-board-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-3 sm:p-5 mb-3.5 relative flex flex-col items-center justify-center overflow-x-auto">
                         <div id="vmult-grid-container" class="inline-block">
                             <!-- Es pinta dinàmicament -->
                         </div>
@@ -1938,7 +1472,7 @@
                                 <button 
                                     type="button" 
                                     data-vmult-digit="${num}"
-                                    class="comic-btn bg-white hover:bg-yellow-200 active:bg-yellow-300 text-slate-900 font-math-digits text-2xl sm:text-3xl py-2.5 sm:py-3 cursor-pointer"
+                                    class="comic-btn bg-white hover:bg-yellow-200 active:bg-yellow-300 text-slate-900 font-math-digits text-2xl sm:text-3xl py-2 sm:py-2.5 cursor-pointer"
                                 >
                                     ${num}
                                 </button>
@@ -1949,14 +1483,14 @@
                             <button 
                                 id="btn-vmult-clear" 
                                 type="button" 
-                                class="comic-btn bg-rose-200 hover:bg-rose-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2.5 cursor-pointer"
+                                class="comic-btn bg-rose-200 hover:bg-rose-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2 cursor-pointer"
                             >
                                 &lt;- ESBORRAR
                             </button>
                             <button 
                                 id="btn-vmult-check" 
                                 type="button" 
-                                class="comic-btn bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2.5 cursor-pointer"
+                                class="comic-btn bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2 cursor-pointer"
                             >
                                 COMPROVAR!
                             </button>
@@ -2000,76 +1534,125 @@
 
             const vals = activeVerticalMult.values;
             const active = activeVerticalMult.activeField;
+            const numCols = op.numCols;
+            const isCompact = numCols >= 5 || op.bottomDigitsCount === 2;
 
             function getBoxStyle(fieldName, isSmallCarry = false) {
+                const val = vals[fieldName] ?? '';
                 const isSelected = active === fieldName && !activeVerticalMult.showingExplanation;
                 const baseSize = isSmallCarry
-                    ? 'w-9 h-9 sm:w-10 sm:h-10 text-lg sm:text-xl rounded-lg'
-                    : 'w-12 h-14 sm:w-14 sm:h-16 text-3xl sm:text-4xl rounded-xl';
+                    ? 'w-7 h-7 sm:w-8 sm:h-8 text-sm sm:text-base rounded-md'
+                    : (isCompact
+                        ? 'w-9 h-10 sm:w-11 sm:h-12 text-xl sm:text-2xl rounded-lg'
+                        : 'w-11 h-13 sm:w-13 sm:h-15 text-2xl sm:text-3xl rounded-xl');
                 const borderBg = isSelected
-                    ? 'bg-yellow-200 border-4 border-pink-600 text-pink-700 ring-2 ring-pink-300'
-                    : (vals[fieldName] !== ''
-                        ? 'bg-amber-50 border-3 border-slate-900 text-slate-900'
-                        : 'bg-slate-50 border-3 border-dashed border-slate-500 text-slate-400');
+                    ? 'bg-yellow-200 border-3 border-pink-600 text-pink-700 ring-2 ring-pink-300'
+                    : (val !== ''
+                        ? 'bg-amber-50 border-2 border-slate-900 text-slate-900'
+                        : 'bg-slate-50 border-2 border-dashed border-slate-500 text-slate-400');
                 return `${baseSize} ${borderBg} font-math-digits flex items-center justify-center cursor-pointer transition-all`;
             }
 
-            const carryRowHtml = op.hasCarry
-                ? `
-                    <div class="grid grid-cols-4 gap-2 items-center justify-items-center mb-1">
-                        <div></div>
-                        <div></div>
-                        <div class="flex flex-col items-center">
-                            <span class="text-[10px] font-bold text-pink-600 uppercase leading-none mb-0.5">Porte</span>
-                            <button type="button" data-vmult-field="carry" class="${getBoxStyle('carry', true)}">
-                                ${vals.carry !== '' ? vals.carry : '+'}
-                            </button>
-                        </div>
-                        <div></div>
-                    </div>
-                `
-                : `<div class="h-3"></div>`;
+            const colWidthClass = isCompact ? 'w-9 sm:w-11' : 'w-11 sm:w-13';
+            const digitTextClass = isCompact ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl';
 
-            const hundredsBoxHtml = op.hasHundreds
-                ? `<button type="button" data-vmult-field="hundreds" class="${getBoxStyle('hundreds', false)}">${vals.hundreds !== '' ? vals.hundreds : '?'}</button>`
-                : `<div></div>`;
+            // Helper per pintar una fila de columnes d'esquerra (numCols-1) a dreta (0), més 1 columna d'operador a l'esquerra
+            function renderGridRow(cellRenderer, extraRowClass = '') {
+                let cells = `<div class="w-6 sm:w-8 flex items-center justify-center"></div>`;
+                for (let col = numCols - 1; col >= 0; col--) {
+                    cells += `<div class="${colWidthClass} flex flex-col items-center justify-center">${cellRenderer(col)}</div>`;
+                }
+                return `<div class="flex items-center justify-end gap-1 sm:gap-1.5 ${extraRowClass}">${cells}</div>`;
+            }
+
+            // Fila "Porte" (si hi ha alguna columna amb carry)
+            const hasAnyCarry = Object.keys(op.carryColsUnits).length > 0 || Object.keys(op.carryColsTens).length > 0;
+            const carryRowHtml = hasAnyCarry
+                ? renderGridRow((col) => {
+                    const c1Key = op.carryColsUnits[col];
+                    const c2Key = op.carryColsTens[col];
+                    if (c1Key && c2Key) {
+                        return `
+                            <span class="text-[9px] font-bold text-pink-600 uppercase leading-none mb-0.5">Porte</span>
+                            <div class="flex gap-0.5">
+                                <button type="button" data-vmult-field="${c1Key}" class="${getBoxStyle(c1Key, true)}">${vals[c1Key] ?? '+'}</button>
+                                <button type="button" data-vmult-field="${c2Key}" class="${getBoxStyle(c2Key, true)}">${vals[c2Key] ?? '+'}</button>
+                            </div>
+                        `;
+                    }
+                    const singleKey = c1Key || c2Key;
+                    if (singleKey) {
+                        return `
+                            <span class="text-[9px] font-bold text-pink-600 uppercase leading-none mb-0.5">Porte</span>
+                            <button type="button" data-vmult-field="${singleKey}" class="${getBoxStyle(singleKey, true)}">${vals[singleKey] ?? '+'}</button>
+                        `;
+                    }
+                    return '';
+                }, 'mb-1')
+                : '<div class="h-2"></div>';
+
+            // Fila 1: Nombre de dalt
+            const topNumberRowHtml = renderGridRow((col) => {
+                const d = op.topRTL[col];
+                return d !== undefined ? `<span class="font-math-digits ${digitTextClass} text-slate-900">${d}</span>` : '';
+            });
+
+            // Fila 2: Signe × i nombre de baix
+            let bottomCells = `<div class="w-6 sm:w-8 flex items-center justify-center font-math-digits ${digitTextClass} text-pink-600 font-bold">&times;</div>`;
+            for (let col = numCols - 1; col >= 0; col--) {
+                const d = op.bottomRTL[col];
+                bottomCells += `<div class="${colWidthClass} flex items-center justify-center font-math-digits ${digitTextClass} text-slate-900">${d !== undefined ? d : ''}</div>`;
+            }
+            const bottomNumberRowHtml = `<div class="flex items-center justify-end gap-1 sm:gap-1.5 mt-0.5">${bottomCells}</div>`;
+
+            // Fila 3: Primer producte parcial (unitats de baix × nombre de dalt)
+            const row1Html = renderGridRow((col) => {
+                if (col < op.stepUnits.rowDigitsRTL.length) {
+                    const fKey = `r1_c${col}`;
+                    return `<button type="button" data-vmult-field="${fKey}" class="${getBoxStyle(fKey, false)}">${vals[fKey] ?? '?'}</button>`;
+                }
+                return '';
+            });
+
+            // Si hi ha 2 xifres a baix: Fila 4 (segon producte parcial desplaçat) + línia + Fila 5 (suma final)
+            let twoBottomExtraHtml = '';
+            if (op.bottomDigitsCount === 2 && op.stepTens) {
+                let row2Cells = `<div class="w-6 sm:w-8 flex items-center justify-center font-math-digits text-xl sm:text-2xl text-emerald-600 font-bold">+</div>`;
+                for (let col = numCols - 1; col >= 0; col--) {
+                    if (col === 0) {
+                        row2Cells += `<div class="${colWidthClass} flex items-center justify-center"><span class="w-9 h-10 sm:w-11 sm:h-12 rounded-lg bg-slate-100 border-2 border-slate-300 text-slate-400 font-math-digits text-xl sm:text-2xl flex items-center justify-center">-</span></div>`;
+                    } else if (col - 1 < op.stepTens.rowDigitsRTL.length) {
+                        const fKey = `r2_c${col}`;
+                        row2Cells += `<div class="${colWidthClass} flex items-center justify-center"><button type="button" data-vmult-field="${fKey}" class="${getBoxStyle(fKey, false)}">${vals[fKey] ?? '?'}</button></div>`;
+                    } else {
+                        row2Cells += `<div class="${colWidthClass}"></div>`;
+                    }
+                }
+
+                const sumRowHtml = renderGridRow((col) => {
+                    if (col < op.finalRTL.length) {
+                        const fKey = `sum_c${col}`;
+                        return `<button type="button" data-vmult-field="${fKey}" class="${getBoxStyle(fKey, false)}">${vals[fKey] ?? '?'}</button>`;
+                    }
+                    return '';
+                });
+
+                twoBottomExtraHtml = `
+                    <div class="flex items-center justify-end gap-1 sm:gap-1.5 mt-1.5">${row2Cells}</div>
+                    <div class="border-b-4 border-slate-900 my-2 w-full"></div>
+                    ${sumRowHtml}
+                `;
+            }
 
             const gridContainer = document.getElementById('vmult-grid-container');
             gridContainer.innerHTML = `
                 <div class="select-none">
-                    <!-- Fila 0: Casella més petita per a la que ens emportem sobre les desenes -->
                     ${carryRowHtml}
-
-                    <!-- Fila 1: Nombre de dalt (2 xifres: desenes i unitats) -->
-                    <div class="grid grid-cols-4 gap-2 items-center justify-items-center font-math-digits text-4xl sm:text-5xl text-slate-900">
-                        <div></div>
-                        <div></div>
-                        <div class="w-12 sm:w-14 text-center">${op.dTop}</div>
-                        <div class="w-12 sm:w-14 text-center">${op.uTop}</div>
-                    </div>
-
-                    <!-- Fila 2: Signe x a l'esquerra i nombre d'1 xifra a baix -->
-                    <div class="grid grid-cols-4 gap-2 items-center justify-items-center font-math-digits text-4xl sm:text-5xl text-slate-900 mt-1">
-                        <div></div>
-                        <div class="text-pink-600 font-bold">&times;</div>
-                        <div></div>
-                        <div class="w-12 sm:w-14 text-center">${op.bottomNum}</div>
-                    </div>
-
-                    <!-- Línia horitzontal gruixuda de multiplicar -->
-                    <div class="border-b-4 border-slate-900 my-2.5 w-full"></div>
-
-                    <!-- Fila 3: Caixes on posar el resultat (centenes si n'hi ha, desenes i unitats) -->
-                    <div class="grid grid-cols-4 gap-2 items-center justify-items-center">
-                        <div></div>
-                        ${hundredsBoxHtml}
-                        <button type="button" data-vmult-field="tens" class="${getBoxStyle('tens', false)}">
-                            ${vals.tens !== '' ? vals.tens : '?'}
-                        </button>
-                        <button type="button" data-vmult-field="units" class="${getBoxStyle('units', false)}">
-                            ${vals.units !== '' ? vals.units : '?'}
-                        </button>
-                    </div>
+                    ${topNumberRowHtml}
+                    ${bottomNumberRowHtml}
+                    <div class="border-b-4 border-slate-900 my-2 w-full"></div>
+                    ${row1Html}
+                    ${twoBottomExtraHtml}
                 </div>
             `;
 
@@ -2090,13 +1673,17 @@
             const field = activeVerticalMult.activeField;
             activeVerticalMult.values[field] = String(digit);
 
-            // Avanç automàtic natural de dreta a esquerra (unitats -> emporto -> desenes -> centenes)
-            if (field === 'units') {
-                activeVerticalMult.activeField = op.hasCarry ? 'carry' : 'tens';
-            } else if (field === 'carry') {
-                activeVerticalMult.activeField = 'tens';
-            } else if (field === 'tens' && op.hasHundreds) {
-                activeVerticalMult.activeField = 'hundreds';
+            // Avança automàticament a la següent casella buida en l'ordre natural
+            const order = op.fieldOrder;
+            const currentPos = order.indexOf(field);
+            if (currentPos !== -1) {
+                for (let step = 1; step < order.length; step++) {
+                    const nextKey = order[(currentPos + step) % order.length];
+                    if ((activeVerticalMult.values[nextKey] ?? '') === '') {
+                        activeVerticalMult.activeField = nextKey;
+                        break;
+                    }
+                }
             }
 
             renderCurrentVerticalMultOp();
@@ -2143,19 +1730,43 @@
         }
 
         function buildExplanationFor8YearOld(op) {
-            const step1 = `1️⃣ Primer multipliquem les unitats: <span class="font-math-digits text-pink-700">${op.bottomNum} × ${op.uTop} = ${op.prodUnits}</span>.`;
-            let step2 = '';
-            let step3 = '';
+            if (op.bottomDigitsCount === 1) {
+                const lines = [];
+                let carry = 0;
+                const posNames = ["unitats", "desenes", "centenes", "unitats de miler"];
 
-            if (op.hasCarry) {
-                step2 = `2️⃣ Com que <span class="font-math-digits">${op.prodUnits}</span> té dues xifres, posem el <span class="font-math-digits text-emerald-700">${op.expectedUnits}</span> a baix i apuntem el <span class="font-math-digits text-pink-700">${op.expectedCarry}</span> petit a dalt de les desenes!`;
-                step3 = `3️⃣ Ara multipliquem les desenes i sumem la que ens emportem: <span class="font-math-digits text-pink-700">${op.bottomNum} × ${op.dTop} = ${op.bottomNum * op.dTop}</span>, i més <span class="font-math-digits">${op.expectedCarry}</span> són <span class="font-math-digits text-emerald-700">${op.prodTensTotal}</span>. El resultat final és <span class="font-math-digits text-emerald-700">${op.topNum * op.bottomNum}</span>!`;
-            } else {
-                step2 = `2️⃣ Posem el <span class="font-math-digits text-emerald-700">${op.expectedUnits}</span> a baix a les unitats (no ens emportem res).`;
-                step3 = `3️⃣ Ara multipliquem les desenes: <span class="font-math-digits text-pink-700">${op.bottomNum} × ${op.dTop} = ${op.prodTensTotal}</span>. El resultat final és <span class="font-math-digits text-emerald-700">${op.topNum * op.bottomNum}</span>!`;
+                for (let i = 0; i < op.topRTL.length; i++) {
+                    const d = op.topRTL[i];
+                    const raw = d * op.bottomNum;
+                    const total = raw + carry;
+                    const writeDigit = total % 10;
+                    const nextCarry = Math.floor(total / 10);
+                    const posLabel = posNames[i] || `posició ${i + 1}`;
+
+                    let line = `${i + 1}️⃣ Multipliquem les ${posLabel}: <span class="font-math-digits text-pink-700">${op.bottomNum} × ${d} = ${raw}</span>`;
+                    if (carry > 0) {
+                        line += `, més <span class="font-math-digits text-pink-700">${carry}</span> que portàvem són <span class="font-math-digits text-pink-700">${total}</span>`;
+                    }
+                    if (i < op.topRTL.length - 1 && nextCarry > 0) {
+                        line += `. Posem el <span class="font-math-digits text-emerald-700">${writeDigit}</span> i apuntem <span class="font-math-digits text-pink-700">${nextCarry}</span> a "Porte"!`;
+                    } else {
+                        line += `. Posem el <span class="font-math-digits text-emerald-700">${total}</span> a baix.`;
+                    }
+                    lines.push(`<p>${line}</p>`);
+                    carry = nextCarry;
+                }
+
+                lines.push(`<p>✨ El resultat final de <span class="font-math-digits">${op.topNum} × ${op.bottomNum}</span> és <span class="font-math-digits text-emerald-700">${op.totalProduct}</span>!</p>`);
+                return lines.join('');
             }
 
-            return `<p>${step1}</p><p>${step2}</p><p>${step3}</p>`;
+            const uBot = op.bottomRTL[0];
+            const dBot = op.bottomRTL[1];
+            return `
+                <p>1️⃣ Primer multipliquem per les unitats (<span class="font-math-digits text-pink-700">${uBot}</span>): <span class="font-math-digits text-pink-700">${op.topNum} × ${uBot} = ${op.stepUnits.partialProduct}</span> (primera fila).</p>
+                <p>2️⃣ Després multipliquem per les desenes (<span class="font-math-digits text-pink-700">${dBot}</span>) deixant un buit a la dreta: <span class="font-math-digits text-pink-700">${op.topNum} × ${dBot} = ${op.stepTens.partialProduct}</span> (segona fila).</p>
+                <p>3️⃣ Finalment sumem les dues files per columnes: <span class="font-math-digits text-emerald-700">${op.totalProduct}</span>!</p>
+            `;
         }
 
         function handleVerticalMultCheck() {
@@ -2165,32 +1776,22 @@
 
             const vals = activeVerticalMult.values;
 
-            // Comprovem que estiguin totes les caselles omplertes abans de validar
-            if (vals.units === '' || vals.tens === '') {
-                document.getElementById('arale-speech').textContent = "Ona, omple totes les caixes del resultat abans de comprovar!";
-                return;
-            }
-            if (op.hasCarry && vals.carry === '') {
-                document.getElementById('arale-speech').textContent = "Apunta també el número petit que t'emportes a dalt de les desenes!";
-                activeVerticalMult.activeField = 'carry';
-                renderCurrentVerticalMultOp();
-                return;
-            }
-            if (op.hasHundreds && vals.hundreds === '') {
-                document.getElementById('arale-speech').textContent = "Falta posar el primer número de l'esquerra del resultat!";
-                activeVerticalMult.activeField = 'hundreds';
-                renderCurrentVerticalMultOp();
-                return;
+            // Comprovem que totes les caselles esperades estiguin plenes
+            for (const key of op.fieldOrder) {
+                if ((vals[key] ?? '') === '') {
+                    const isCarry = key.startsWith('carry');
+                    document.getElementById('arale-speech').textContent = isCarry
+                        ? 'Apunta també el número petit a la casella "Porte"!'
+                        : "Ona, omple totes les caixes abans de comprovar!";
+                    activeVerticalMult.activeField = key;
+                    renderCurrentVerticalMultOp();
+                    return;
+                }
             }
 
             activeVerticalMult.isLocked = true;
 
-            const okUnits = vals.units === op.expectedUnits;
-            const okTens = vals.tens === op.expectedTens;
-            const okCarry = !op.hasCarry || vals.carry === op.expectedCarry;
-            const okHundreds = !op.hasHundreds || vals.hundreds === op.expectedHundreds;
-
-            const isAllCorrect = okUnits && okTens && okCarry && okHundreds;
+            const isAllCorrect = op.fieldOrder.every(key => vals[key] === op.expectedMap[key]);
             const dot = document.getElementById(`vmult-dot-${activeVerticalMult.currentIndex}`);
 
             if (isAllCorrect) {
@@ -2203,8 +1804,9 @@
 
                 showVerticalMultSticker(true, () => {
                     activeVerticalMult.currentIndex++;
-                    activeVerticalMult.values = { carry: '', hundreds: '', tens: '', units: '' };
-                    activeVerticalMult.activeField = 'units';
+                    const nextOp = activeVerticalMult.operations[activeVerticalMult.currentIndex];
+                    activeVerticalMult.values = {};
+                    activeVerticalMult.activeField = nextOp ? nextOp.fieldOrder[0] : '';
                     activeVerticalMult.isLocked = false;
 
                     if (activeVerticalMult.currentIndex >= activeVerticalMult.operations.length) {
@@ -2249,10 +1851,10 @@
             const op = activeVerticalMult.operations[activeVerticalMult.currentIndex];
             const dot = document.getElementById(`vmult-dot-${activeVerticalMult.currentIndex}`);
 
-            // Substituïm per una nova multiplicació semblant perquè l'Ona la resolgui bé
-            activeVerticalMult.operations[activeVerticalMult.currentIndex] = createSingleVerticalMultOp(op ? op.topNum : null);
-            activeVerticalMult.values = { carry: '', hundreds: '', tens: '', units: '' };
-            activeVerticalMult.activeField = 'units';
+            const newOp = createSingleVerticalMultOp(activeVerticalMult.config, op ? op.topNum : null);
+            activeVerticalMult.operations[activeVerticalMult.currentIndex] = newOp;
+            activeVerticalMult.values = {};
+            activeVerticalMult.activeField = newOp.fieldOrder[0];
             activeVerticalMult.showingExplanation = false;
 
             if (dot) {
