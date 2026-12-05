@@ -1607,7 +1607,7 @@
             const speech = document.getElementById('arale-speech');
 
             if (actionsBar) actionsBar.classList.add('hidden');
-            speech.textContent = `Has aconseguit la peça${pieceNum}.png del manga!`;
+            speech.textContent = `Has aconseguit la peça ${pieceNum} del manga!`;
 
             container.innerHTML = `
                 <div class="bg-pink-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg manga-panel-enter">
@@ -1616,7 +1616,7 @@
                             PEÇA ${pieceNum} DEL MANGA!
                         </span>
                         <img 
-                            src="peça${pieceNum}.png" 
+                            src="piece${pieceNum}.png" 
                             alt="Peça ${pieceNum} del manga" 
                             class="w-48 h-64 sm:w-56 sm:h-72 object-contain border-3 border-slate-900 bg-slate-50"
                             onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
@@ -1637,12 +1637,14 @@
         function finishQuizCompleted() {
             const container = document.getElementById('chapter-dynamic-content');
             const speech = document.getElementById('arale-speech');
+            const actionsBar = document.getElementById('chapter-actions-bar');
             const btnComplete = document.getElementById('btn-complete-chapter');
             btnComplete.classList.add('hidden');
 
             const passedWithCondition = activeQuiz.correctCount === 10 && activeQuiz.levelErrors < 3;
 
             if (passedWithCondition) {
+                if (actionsBar) actionsBar.classList.add('hidden');
                 speech.textContent = "10 n'chas i menys de 3 caques! Ja pots aconseguir la peça del manga!";
 
                 container.innerHTML = `
@@ -1680,6 +1682,7 @@
                     showTemporaryMangaPieceAndReturnMap(pieceNum);
                 });
             } else {
+                if (actionsBar) actionsBar.classList.remove('hidden');
                 speech.textContent = "Cal aconseguir 10 encerts i menys de 3 caques per guanyar la peça del manga. Tornem-hi!";
 
                 container.innerHTML = `
@@ -1778,9 +1781,11 @@
             const badgeTitle = document.getElementById('chapter-badge-title');
             const speech = document.getElementById('arale-speech');
             const container = document.getElementById('chapter-dynamic-content');
+            const actionsBar = document.getElementById('chapter-actions-bar');
             const btnComplete = document.getElementById('btn-complete-chapter');
             const charImg = document.getElementById('chapter-character-img');
 
+            if (actionsBar) actionsBar.classList.remove('hidden');
             badgeTitle.textContent = `CAPÍTOL ${chapterNum} DE ${TOTAL_CHAPTERS}`;
             speech.textContent = data.speech;
             if (charImg) {
