@@ -1453,7 +1453,7 @@
                 }
 
                 const remStr = String(st.rem);
-                for (let c = 0; c < remStr.length; c++) {
+                for (let c = remStr.length - 1; c >= 0; c--) {
                     const rId = `r_${idx}_${c}`;
                     order.push(rId);
                     values[rId] = '';
@@ -1957,16 +1957,16 @@
                             expr,
                             rows: [
                                 [
-                                    { kind: 'text', text: `${c}` },
+                                    { kind: 'input', id: 's1_0' },
                                     { kind: 'op', text: '×' },
-                                    { kind: 'input', id: 's1' }
+                                    { kind: 'input', id: 's1_1' }
                                 ],
                                 [
                                     { kind: 'input', id: 's2' }
                                 ]
                             ],
-                            fieldOrder: ['s1', 's2'],
-                            answers: { s1: pVal, s2: finalVal }
+                            fieldOrder: ['s1_0', 's1_1', 's2'],
+                            answers: { s1_0: c, s1_1: pVal, s2: finalVal }
                         };
                     } else {
                         const expr = `(${a} ${sign} ${b}) × ${c}`;
@@ -1974,16 +1974,16 @@
                             expr,
                             rows: [
                                 [
-                                    { kind: 'input', id: 's1' },
+                                    { kind: 'input', id: 's1_0' },
                                     { kind: 'op', text: '×' },
-                                    { kind: 'text', text: `${c}` }
+                                    { kind: 'input', id: 's1_1' }
                                 ],
                                 [
                                     { kind: 'input', id: 's2' }
                                 ]
                             ],
-                            fieldOrder: ['s1', 's2'],
-                            answers: { s1: pVal, s2: finalVal }
+                            fieldOrder: ['s1_0', 's1_1', 's2'],
+                            answers: { s1_0: pVal, s1_1: c, s2: finalVal }
                         };
                     }
                 } else {
@@ -1998,16 +1998,16 @@
                             expr: `${a} + ${b} × ${c}`,
                             rows: [
                                 [
-                                    { kind: 'text', text: `${a}` },
+                                    { kind: 'input', id: 's1_0' },
                                     { kind: 'op', text: '+' },
-                                    { kind: 'input', id: 's1' }
+                                    { kind: 'input', id: 's1_1' }
                                 ],
                                 [
                                     { kind: 'input', id: 's2' }
                                 ]
                             ],
-                            fieldOrder: ['s1', 's2'],
-                            answers: { s1: prod, s2: finalVal }
+                            fieldOrder: ['s1_0', 's1_1', 's2'],
+                            answers: { s1_0: a, s1_1: prod, s2: finalVal }
                         };
                     } else if (variant === 2) {
                         const b = rand(2, 6);
@@ -2019,16 +2019,16 @@
                             expr: `${a} − ${b} × ${c}`,
                             rows: [
                                 [
-                                    { kind: 'text', text: `${a}` },
+                                    { kind: 'input', id: 's1_0' },
                                     { kind: 'op', text: '−' },
-                                    { kind: 'input', id: 's1' }
+                                    { kind: 'input', id: 's1_1' }
                                 ],
                                 [
                                     { kind: 'input', id: 's2' }
                                 ]
                             ],
-                            fieldOrder: ['s1', 's2'],
-                            answers: { s1: prod, s2: finalVal }
+                            fieldOrder: ['s1_0', 's1_1', 's2'],
+                            answers: { s1_0: a, s1_1: prod, s2: finalVal }
                         };
                     } else {
                         const a = rand(2, 7);
@@ -2042,23 +2042,23 @@
                             expr: `(${a} + ${b}) × ${c} + ${d}`,
                             rows: [
                                 [
-                                    { kind: 'input', id: 's1' },
+                                    { kind: 'input', id: 's1_0' },
                                     { kind: 'op', text: '×' },
-                                    { kind: 'text', text: `${c}` },
+                                    { kind: 'input', id: 's1_1' },
                                     { kind: 'op', text: '+' },
-                                    { kind: 'text', text: `${d}` }
+                                    { kind: 'input', id: 's1_2' }
                                 ],
                                 [
-                                    { kind: 'input', id: 's2' },
+                                    { kind: 'input', id: 's2_0' },
                                     { kind: 'op', text: '+' },
-                                    { kind: 'text', text: `${d}` }
+                                    { kind: 'input', id: 's2_1' }
                                 ],
                                 [
                                     { kind: 'input', id: 's3' }
                                 ]
                             ],
-                            fieldOrder: ['s1', 's2', 's3'],
-                            answers: { s1: pVal, s2: mVal, s3: finalVal }
+                            fieldOrder: ['s1_0', 's1_1', 's1_2', 's2_0', 's2_1', 's3'],
+                            answers: { s1_0: pVal, s1_1: c, s1_2: d, s2_0: mVal, s2_1: d, s3: finalVal }
                         };
                     }
                 }
@@ -3237,9 +3237,11 @@
                 }
                 for (let c = 0; c < op.row2FullStr.length; c++) {
                     const id = `r2_${c}`;
-                    order.push(id);
-                    values[id] = c === 0 ? '0' : '';
-                    if (c >= 1) {
+                    if (c === 0) {
+                        values[id] = '-';
+                    } else {
+                        order.push(id);
+                        values[id] = '';
                         const topCol = c - 1;
                         const carryCol = topCol + 1;
                         if (op.carriesT[carryCol]) {
@@ -3658,7 +3660,7 @@
                     const expectedDigit = op.row1Str[op.row1Str.length - 1 - c];
                     if (activeVerticalMult.values[`r1_${c}`] !== expectedDigit) isAllCorrect = false;
                 }
-                for (let c = 0; c < op.row2FullStr.length; c++) {
+                for (let c = 1; c < op.row2FullStr.length; c++) {
                     const expectedDigit = op.row2FullStr[op.row2FullStr.length - 1 - c];
                     if (activeVerticalMult.values[`r2_${c}`] !== expectedDigit) isAllCorrect = false;
                 }
