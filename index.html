@@ -256,6 +256,15 @@
         .node-current-pulse {
             animation: pulseRingComic 1.6s ease-in-out infinite;
         }
+        @keyframes nodeRevealShrink {
+            0% { transform: scale(2.15) rotate(-8deg); opacity: 0; }
+            35% { transform: scale(2.05) rotate(4deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .node-reveal-shrink {
+            animation: nodeRevealShrink 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            z-index: 35;
+        }
         @keyframes araleRunStride {
             0%, 100% { transform: translateY(0px) rotate(-4deg) scale(1.04); }
             25% { transform: translateY(-10px) rotate(3deg) scale(1.08); }
@@ -967,6 +976,7 @@
 
             // Només es mostren els capítols superats, l'actual i el següent tram misteriós (?)
             const maxVisibleLevel = Math.min(TOTAL_CHAPTERS, unlockedLevel + 1);
+            const isMovingNow = Boolean(lastAnimatedFromLevel && lastAnimatedFromLevel < activeCap);
 
             let html = '';
 
@@ -992,7 +1002,8 @@
                         <span class="hidden font-comic-title text-xl sm:text-2xl">${lvl}</span>
                     `;
                 } else if (isCurrent) {
-                    btnColors = 'bg-yellow-200 text-slate-900 cursor-pointer node-current-pulse';
+                    const currentAnimClass = isMovingNow ? 'node-reveal-shrink' : 'node-current-pulse';
+                    btnColors = `bg-yellow-200 text-slate-900 cursor-pointer ${currentAnimClass}`;
                     statusBadge = `CAPÍTOL ${lvl}`;
                     badgeColors = 'bg-yellow-300 text-slate-900 border-2 border-slate-900';
                     contentInside = `
@@ -1018,47 +1029,55 @@
                 `;
             }
 
-            // Si ja ha superat el capítol 20, mostrem la màquina al laboratori rosa de dalt
-            // Avatar d'Arale sense cercle (silueta PNG completa) amb canvi d'imatge mentre corre
-            const isMovingNow = Boolean(lastAnimatedFromLevel && lastAnimatedFromLevel < activeCap);
+            // Avatar d'Arale desplaçat a l'esquerra (-115%) i cap amunt (-82%) per no tapar el cercle del personatge
             const startPt = isMovingNow
                 ? TRAIL_WAYPOINTS[lastAnimatedFromLevel - 1]
                 : TRAIL_WAYPOINTS[activeCap - 1];
             const targetPt = TRAIL_WAYPOINTS[activeCap - 1];
-            const initialSprite = isMovingNow ? 'arale2.png' : 'arale1.png';
-            const initialAnimClass = isMovingNow ? 'arale-running' : 'arale-idle';
 
             html += `
-                <div id="map-arale-walker" style="left: ${startPt.x}%; top: ${startPt.y}%; transition: left 1.25s linear, top 1.25s linear;" class="absolute -translate-x-1/2 -translate-y-[95%] z-30 pointer-events-none">
-                    <div id="map-arale-sprite-box" class="w-20 h-24 sm:w-24 sm:h-28 flex items-end justify-center ${initialAnimClass} drop-shadow-[3px_3px_0px_#0f172a]">
-                        <img id="map-arale-img" src="${initialSprite}" alt="Arale al camí" class="w-full h-full object-contain object-bottom" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='avatar.png';}">
+                <div id="map-arale-walker" style="left: ${startPt.x}%; top: ${startPt.y}%; transition: left 1.25s linear, top 1.25s linear;" class="absolute -translate-x-[115%] -translate-y-[82%] z-30 pointer-events-none">
+                    <div id="map-arale-sprite-box" class="w-20 h-24 sm:w-24 sm:h-28 flex items-end justify-center arale-idle drop-shadow-[3px_3px_0px_#0f172a]">
+                        <img id="map-arale-img" src="arale1.png" alt="Arale al camí" class="w-full h-full object-contain object-bottom" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='avatar.png';}">
                     </div>
                 </div>
             `;
 
             canvasInner.innerHTML = html;
 
-            // Si acaba de superar un capítol, corre amb 'arale2.png' fins al nou punt i torna a 'arale1.png' en arribar
+            // 1) Primer s'encongeix el nou cercle des de gran fins a la mida normal (850ms)
+            // 2) Després l'Arale passa a 'arale2.png' i corre fins al nou nivell (1250ms)
             if (isMovingNow) {
                 const walker = document.getElementById('map-arale-walker');
                 const spriteBox = document.getElementById('map-arale-sprite-box');
                 const spriteImg = document.getElementById('map-arale-img');
-                requestAnimationFrame(() => {
+                const currentBtn = document.querySelector(`#map-node-${activeCap} .map-node-btn`);
+
+                setTimeout(() => {
+                    if (currentBtn) {
+                        currentBtn.classList.remove('node-reveal-shrink');
+                        currentBtn.classList.add('node-current-pulse');
+                    }
+                    if (spriteImg) spriteImg.src = 'arale2.png';
+                    if (spriteBox) {
+                        spriteBox.classList.remove('arale-idle');
+                        spriteBox.classList.add('arale-running');
+                    }
+                    if (walker) {
+                        walker.style.left = `${targetPt.x}%`;
+                        walker.style.top = `${targetPt.y}%`;
+                    }
+
+                    // En arribar al nou nivell, torna a 'arale1.png' aturada
                     setTimeout(() => {
-                        if (walker) {
-                            walker.style.left = `${targetPt.x}%`;
-                            walker.style.top = `${targetPt.y}%`;
+                        if (spriteImg) spriteImg.src = 'arale1.png';
+                        if (spriteBox) {
+                            spriteBox.classList.remove('arale-running');
+                            spriteBox.classList.add('arale-idle');
                         }
-                        // En completar el desplaçament (1.25s), torna a la postura normal aturada
-                        setTimeout(() => {
-                            if (spriteImg) spriteImg.src = 'arale1.png';
-                            if (spriteBox) {
-                                spriteBox.classList.remove('arale-running');
-                                spriteBox.classList.add('arale-idle');
-                            }
-                        }, 1260);
-                    }, 120);
-                });
+                    }, 1260);
+                }, 880);
+
                 lastAnimatedFromLevel = null;
             }
 
