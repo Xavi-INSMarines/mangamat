@@ -2058,7 +2058,16 @@
             const numCols = op.numCols;
             const isCompact = numCols >= 5 || op.bottomDigitsCount === 2;
 
-            function getBoxStyle(fieldName, isSmallCarry = false) {
+            // Determinem si ara estem multiplicant per les desenes (fila 2) o per les unitats (fila 1)
+            const isTensPhase = op.bottomDigitsCount === 2 && (
+                active.startsWith('r2_') ||
+                active.startsWith('carry2_') ||
+                (active.startsWith('sum_') && op.fieldOrder
+                    .filter(k => k.startsWith('r2_') || k.startsWith('carry2_'))
+                    .every(k => (vals[k] ?? '') !== ''))
+            );
+
+            function getBoxStyle(fieldName, isSmallCarry = false, carryTheme = 'units') {
                 const val = vals[fieldName] ?? '';
                 const isSelected = active === fieldName && !activeVerticalMult.showingExplanation;
                 const baseSize = isSmallCarry
@@ -2066,11 +2075,29 @@
                     : (isCompact
                         ? 'w-9 h-10 sm:w-11 sm:h-12 text-xl sm:text-2xl rounded-lg'
                         : 'w-11 h-13 sm:w-13 sm:h-15 text-2xl sm:text-3xl rounded-xl');
-                const borderBg = isSelected
-                    ? 'bg-yellow-200 border-3 border-pink-600 text-pink-700 ring-2 ring-pink-300'
-                    : (val !== ''
-                        ? 'bg-amber-50 border-2 border-slate-900 text-slate-900'
-                        : 'bg-slate-50 border-2 border-dashed border-slate-500 text-slate-400');
+
+                let borderBg = '';
+                if (isSmallCarry) {
+                    if (carryTheme === 'tens') {
+                        borderBg = isSelected
+                            ? 'bg-sky-200 border-3 border-sky-700 text-sky-900 ring-2 ring-sky-400'
+                            : (val !== ''
+                                ? 'bg-sky-100 border-2 border-sky-700 text-sky-900'
+                                : 'bg-sky-50 border-2 border-dashed border-sky-600 text-sky-600');
+                    } else {
+                        borderBg = isSelected
+                            ? 'bg-pink-200 border-3 border-pink-600 text-pink-800 ring-2 ring-pink-300'
+                            : (val !== ''
+                                ? 'bg-pink-100 border-2 border-pink-600 text-pink-800'
+                                : 'bg-pink-50 border-2 border-dashed border-pink-500 text-pink-500');
+                    }
+                } else {
+                    borderBg = isSelected
+                        ? 'bg-yellow-200 border-3 border-pink-600 text-pink-700 ring-2 ring-pink-300'
+                        : (val !== ''
+                            ? 'bg-amber-50 border-2 border-slate-900 text-slate-900'
+                            : 'bg-slate-50 border-2 border-dashed border-slate-500 text-slate-400');
+                }
                 return `${baseSize} ${borderBg} font-math-digits flex items-center justify-center cursor-pointer transition-all`;
             }
 
@@ -2086,30 +2113,36 @@
                 return `<div class="flex items-center justify-end gap-1 sm:gap-1.5 ${extraRowClass}">${cells}</div>`;
             }
 
-            // Fila "Porte" (si hi ha alguna columna amb carry)
+            // Fila "Porte": en multiplicacions de 2 xifres, mostra només les de les unitats (rosa) o les de les desenes (blau) segons el pas
+            const visibleCarryMap = isTensPhase ? op.carryColsTens : op.carryColsUnits;
+            const carryTheme = isTensPhase ? 'tens' : 'units';
+            const hasVisibleCarry = Object.keys(visibleCarryMap).length > 0;
             const hasAnyCarry = Object.keys(op.carryColsUnits).length > 0 || Object.keys(op.carryColsTens).length > 0;
+
+            const phaseBannerHtml = op.bottomDigitsCount === 2
+                ? `
+                    <div class="flex items-center justify-center gap-2 mb-2">
+                        <span class="px-2.5 py-0.5 border-2 border-slate-900 font-comic-title text-xs sm:text-sm ${!isTensPhase ? 'bg-pink-500 text-white' : 'bg-sky-400 text-slate-900'}">
+                            ${!isTensPhase ? `PAS 1: MULTIPLIQUEM PER LES UNITATS (${op.bottomRTL[0]})` : `PAS 2: MULTIPLIQUEM PER LES DESENES (${op.bottomRTL[1]})`}
+                        </span>
+                    </div>
+                `
+                : '';
+
             const carryRowHtml = hasAnyCarry
-                ? renderGridRow((col) => {
-                    const c1Key = op.carryColsUnits[col];
-                    const c2Key = op.carryColsTens[col];
-                    if (c1Key && c2Key) {
-                        return `
-                            <span class="text-[9px] font-bold text-pink-600 uppercase leading-none mb-0.5">Porte</span>
-                            <div class="flex gap-0.5">
-                                <button type="button" data-vmult-field="${c1Key}" class="${getBoxStyle(c1Key, true)}">${vals[c1Key] ?? '+'}</button>
-                                <button type="button" data-vmult-field="${c2Key}" class="${getBoxStyle(c2Key, true)}">${vals[c2Key] ?? '+'}</button>
-                            </div>
-                        `;
-                    }
-                    const singleKey = c1Key || c2Key;
-                    if (singleKey) {
-                        return `
-                            <span class="text-[9px] font-bold text-pink-600 uppercase leading-none mb-0.5">Porte</span>
-                            <button type="button" data-vmult-field="${singleKey}" class="${getBoxStyle(singleKey, true)}">${vals[singleKey] ?? '+'}</button>
-                        `;
-                    }
-                    return '';
-                }, 'mb-1')
+                ? (hasVisibleCarry
+                    ? renderGridRow((col) => {
+                        const singleKey = visibleCarryMap[col];
+                        if (singleKey) {
+                            const labelColor = carryTheme === 'tens' ? 'text-sky-700' : 'text-pink-600';
+                            return `
+                                <span class="text-[9px] font-bold ${labelColor} uppercase leading-none mb-0.5">Porte</span>
+                                <button type="button" data-vmult-field="${singleKey}" class="${getBoxStyle(singleKey, true, carryTheme)}">${vals[singleKey] ?? '+'}</button>
+                            `;
+                        }
+                        return '';
+                    }, 'mb-1 min-h-[42px]')
+                    : '<div class="mb-1 min-h-[42px]"></div>')
                 : '<div class="h-2"></div>';
 
             // Fila 1: Nombre de dalt
@@ -2118,11 +2151,19 @@
                 return d !== undefined ? `<span class="font-math-digits ${digitTextClass} text-slate-900">${d}</span>` : '';
             });
 
-            // Fila 2: Signe × i nombre de baix
+            // Fila 2: Signe × i nombre de baix (amb la xifra activa ressaltada amb el seu color)
             let bottomCells = `<div class="w-6 sm:w-8 flex items-center justify-center font-math-digits ${digitTextClass} text-pink-600 font-bold">&times;</div>`;
             for (let col = numCols - 1; col >= 0; col--) {
                 const d = op.bottomRTL[col];
-                bottomCells += `<div class="${colWidthClass} flex items-center justify-center font-math-digits ${digitTextClass} text-slate-900">${d !== undefined ? d : ''}</div>`;
+                let digitHighlight = 'text-slate-900';
+                if (d !== undefined && op.bottomDigitsCount === 2) {
+                    if (col === 0 && !isTensPhase) {
+                        digitHighlight = 'text-pink-600 underline decoration-4 underline-offset-4';
+                    } else if (col === 1 && isTensPhase) {
+                        digitHighlight = 'text-sky-700 underline decoration-4 underline-offset-4';
+                    }
+                }
+                bottomCells += `<div class="${colWidthClass} flex items-center justify-center font-math-digits ${digitTextClass} ${digitHighlight}">${d !== undefined ? d : ''}</div>`;
             }
             const bottomNumberRowHtml = `<div class="flex items-center justify-end gap-1 sm:gap-1.5 mt-0.5">${bottomCells}</div>`;
 
@@ -2168,6 +2209,7 @@
             const gridContainer = document.getElementById('vmult-grid-container');
             gridContainer.innerHTML = `
                 <div class="select-none">
+                    ${phaseBannerHtml}
                     ${carryRowHtml}
                     ${topNumberRowHtml}
                     ${bottomNumberRowHtml}
