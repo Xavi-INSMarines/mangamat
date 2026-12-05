@@ -855,16 +855,42 @@
         let lastAnimatedFromLevel = null;
         const TOTAL_CHAPTERS = 20;
 
+        // Llista d'imatges d'avatar per a cada un dels 20 capítols
+        const CHAPTER_AVATARS = [
+            "dr.slump3.png",   // Nivell 1
+            "gatchan.png",     // Nivell 2
+            "midori.png",      // Nivell 3
+            "akane.png",       // Nivell 4
+            "soramada.png",    // Nivell 5
+            "suppaman.png",    // Nivell 6
+            "donbe.png",       // Nivell 7
+            "kinoko.png",      // Nivell 8
+            "nikochan.png",    // Nivell 9
+            "tsukutsun.png",   // Nivell 10
+            "mashirito.png",   // Nivell 11
+            "buta.png",        // Nivell 12
+            "parzan.png",      // Nivell 13
+            "chibil.png",      // Nivell 14
+            "norimaki.png",    // Nivell 15
+            "obotchaman.png",  // Nivell 16
+            "caramelman7.png", // Nivell 17
+            "cyborg.png",      // Nivell 18
+            "police.png",      // Nivell 19
+            "kurikinton.png"   // Nivell 20
+        ];
+
         // Definició dels 20 capítols:
         // Capítol 1 -> amb frase "En construcció"
         // Capítols 2..20 -> buits llestos per anar-los omplint
         const CHAPTERS_DATA = Array.from({ length: TOTAL_CHAPTERS }, (_, idx) => {
             const lvl = idx + 1;
+            const avatarFile = CHAPTER_AVATARS[idx];
             if (lvl === 1) {
                 return {
                     level: 1,
                     title: "Capítol 1",
-                    characterName: "Personatge 1",
+                    characterName: "Dr. Slump",
+                    avatar: avatarFile,
                     status: "construction",
                     speech: "Aquest primer capítol encara s'està dibuixant al laboratori...",
                     message: "CAPÍTOL 1 EN CONSTRUCCIÓ! Aviat tindràs aquí el primer repte matemàtic per aconseguir la Peça 1 del manga."
@@ -874,6 +900,7 @@
                 level: lvl,
                 title: `Capítol ${lvl}`,
                 characterName: `Personatge ${lvl}`,
+                avatar: avatarFile,
                 status: "empty",
                 speech: `Capítol ${lvl} preparat per rebre la seva missió!`,
                 message: ""
@@ -946,6 +973,7 @@
             // Dibuixem les parades visibles damunt del sender de 'mapa.png'
             for (let lvl = 1; lvl <= maxVisibleLevel; lvl++) {
                 const pt = TRAIL_WAYPOINTS[lvl - 1];
+                const chapterInfo = CHAPTERS_DATA[lvl - 1];
                 const isCompleted = unlockedLevel > lvl;
                 const isCurrent = unlockedLevel === lvl;
                 const isNextFog = lvl > unlockedLevel;
@@ -953,18 +981,24 @@
                 let btnColors = 'bg-slate-200/90 text-slate-600 cursor-not-allowed';
                 let statusBadge = '???';
                 let badgeColors = 'bg-slate-900/90 text-slate-200';
-                let labelInside = '?';
+                let contentInside = '<span class="font-comic-title text-xl sm:text-2xl">?</span>';
 
                 if (isCompleted) {
-                    btnColors = 'bg-emerald-400 text-slate-900 cursor-pointer';
-                    statusBadge = `CAP. ${lvl}`;
+                    btnColors = 'bg-emerald-300 text-slate-900 cursor-pointer';
+                    statusBadge = `CAP. ${lvl} ✓`;
                     badgeColors = 'bg-emerald-300 text-slate-900 border-2 border-slate-900';
-                    labelInside = lvl;
+                    contentInside = `
+                        <img src="${chapterInfo.avatar}" alt="Capítol ${lvl}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+                        <span class="hidden font-comic-title text-xl sm:text-2xl">${lvl}</span>
+                    `;
                 } else if (isCurrent) {
-                    btnColors = 'bg-pink-500 text-white cursor-pointer node-current-pulse';
+                    btnColors = 'bg-yellow-200 text-slate-900 cursor-pointer node-current-pulse';
                     statusBadge = `CAPÍTOL ${lvl}`;
                     badgeColors = 'bg-yellow-300 text-slate-900 border-2 border-slate-900';
-                    labelInside = lvl;
+                    contentInside = `
+                        <img src="${chapterInfo.avatar}" alt="Capítol ${lvl}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+                        <span class="hidden font-comic-title text-xl sm:text-2xl">${lvl}</span>
+                    `;
                 }
 
                 html += `
@@ -973,9 +1007,9 @@
                             type="button" 
                             data-map-level="${lvl}"
                             ${isNextFog ? 'disabled' : ''}
-                            class="map-node-btn w-11 h-11 sm:w-13 sm:h-13 rounded-full ${btnColors} font-comic-title text-xl sm:text-2xl flex items-center justify-center"
+                            class="map-node-btn w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden ${btnColors} flex items-center justify-center p-0"
                         >
-                            ${labelInside}
+                            ${contentInside}
                         </button>
                         <span class="mt-0.5 ${badgeColors} font-comic-title text-[11px] sm:text-xs px-2 py-0.2 shadow-[2px_2px_0px_#0f172a] whitespace-nowrap">
                             ${statusBadge}
