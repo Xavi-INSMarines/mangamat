@@ -1001,6 +1001,46 @@
                     speech: "Ona! Compara aquestes 10 parelles de fraccions i tria el signe > o < correcte!"
                 };
             }
+            if (lvl === 13) {
+                return {
+                    level: 13,
+                    title: "Capítol 13",
+                    avatar: avatarFile,
+                    status: "combined_ops",
+                    levelType: 13,
+                    speech: "Ona! Primer resol el parèntesi i després multiplica, baixant pas a pas en forma d'arbre!"
+                };
+            }
+            if (lvl === 17) {
+                return {
+                    level: 17,
+                    title: "Capítol 17",
+                    avatar: avatarFile,
+                    status: "combined_ops",
+                    levelType: 17,
+                    speech: "Recorda la jerarquia: 1r parèntesis, 2n multiplicacions i 3r sumes i restes d'esquerra a dreta!"
+                };
+            }
+            if (lvl === 19) {
+                return {
+                    level: 19,
+                    title: "Capítol 19",
+                    avatar: avatarFile,
+                    status: "mixed_exam",
+                    mixLevel: 19,
+                    speech: "Penúltim repte! Una mescla de multiplicacions, divisions, fraccions i operacions combinades!"
+                };
+            }
+            if (lvl === 20) {
+                return {
+                    level: 20,
+                    title: "Capítol 20",
+                    avatar: avatarFile,
+                    status: "mixed_exam",
+                    mixLevel: 20,
+                    speech: "CAPÍTOL FINAL! Supera aquesta gran mescla per aconseguir l'última peça del manga!"
+                };
+            }
             return {
                 level: lvl,
                 title: `Capítol ${lvl}`,
@@ -1010,8 +1050,23 @@
             };
         });
 
+        let activeQuiz = null;
+        let activeVerticalMult = null;
+        let activeDivision = null;
+        let activeFractionVisual = null;
+        let activeFractionCompare = null;
+        let activeCombinedOps = null;
+        let activeMixedQuiz = null;
+
+        function stopQuizTimer() {
+            if (activeQuiz && activeQuiz.timerId) {
+                clearInterval(activeQuiz.timerId);
+                activeQuiz.timerId = null;
+            }
+        }
+
         const TRAIL_WAYPOINTS = [
-            { x: 40, y: 97 },   // 1
+            { x: 40, y: 97 },   // 1. Inici baix
             { x: 52, y: 91.2 }, // 2
             { x: 58, y: 84 },   // 3
             { x: 30, y: 81.8 }, // 4
@@ -1030,84 +1085,8 @@
             { x: 65, y: 25.0 }, // 17
             { x: 25, y: 21.2 }, // 18
             { x: 46, y: 14.2 }, // 19
-            { x: 64, y: 9 }     // 20
+            { x: 64, y: 9 }     // 20. Laboratori rosa del Dr. Slump
         ];
-
-        // ==========================================
-        // 2. ESTAT DEL REPTE DE TAULES DE MULTIPLICAR
-        // ==========================================
-        let activeQuiz = {
-            tables: [3, 4],
-            badgeLabel: "TAULES DEL 3 I DEL 4",
-            questions: [],
-            currentIndex: 0,
-            currentInput: "",
-            correctCount: 0,
-            levelErrors: 0,
-            timeLeft: 120,
-            timerId: null,
-            isLocked: false
-        };
-
-        // ==========================================
-        // 2B. ESTAT DE MULTIPLICACIÓ VERTICAL (CAP. 2, 5, 9, 12, 15)
-        // ==========================================
-        let activeVerticalMult = {
-            config: { topDigits: 2, bottomDigits: 1, totalOps: 5, label: "" },
-            operations: [],
-            currentIndex: 0,
-            activeField: '',
-            fieldOrder: [],
-            values: {},
-            correctCount: 0,
-            levelErrors: 0,
-            isLocked: false,
-            showingExplanation: false
-        };
-
-        // ==========================================
-        // 2C. ESTAT DE FRACCIONS VISUALS (CAP. 10) I COMPARACIÓ (CAP. 18)
-        // ==========================================
-        let activeFractionVisual = {
-            questions: [],
-            currentIndex: 0,
-            activeField: 'num',
-            inputNum: '',
-            inputDen: '',
-            dividedParts: 0,
-            selectedParts: [],
-            correctCount: 0,
-            levelErrors: 0,
-            isLocked: false
-        };
-
-        let activeFractionCompare = {
-            questions: [],
-            currentIndex: 0,
-            correctCount: 0,
-            levelErrors: 0,
-            isLocked: false
-        };
-
-        // ==========================================
-        // 2D. ESTAT DE DIVISIÓ CLÀSSICA DE PRIMÀRIA (CAP. 3, 6, 8, 11, 16)
-        // ==========================================
-        let activeDivision = {
-            config: { dividendDigits: 2, divisorDigits: 1, totalOps: 5, label: "" },
-            operations: [],
-            currentIndex: 0,
-            correctCount: 0,
-            levelErrors: 0,
-            isLocked: false,
-            state: null
-        };
-
-        function stopQuizTimer() {
-            if (activeQuiz.timerId) {
-                clearInterval(activeQuiz.timerId);
-                activeQuiz.timerId = null;
-            }
-        }
 
         function hideAllMainScreens() {
             stopQuizTimer();
@@ -1143,10 +1122,7 @@
             if (!canvasInner) return;
 
             const unlockedLevel = userProgress.currentLevel;
-            const completedPieces = Math.min(
-                TOTAL_CHAPTERS,
-                Math.max(userProgress.collectedPieces.length, unlockedLevel - 1)
-            );
+            const completedPieces = Math.min(TOTAL_CHAPTERS, Math.max(0, unlockedLevel - 1));
             document.getElementById('map-pieces-counter').textContent = `${completedPieces} / ${TOTAL_CHAPTERS}`;
 
             const activeCap = Math.min(TOTAL_CHAPTERS, unlockedLevel);
@@ -1184,7 +1160,7 @@
                     badgeColors = 'bg-emerald-300 text-slate-900 border-2 border-slate-900';
                     contentInside = `
                         <img src="${chapterInfo.avatar}" alt="Capítol ${lvl}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
-                        <span class="hidden font-comic-title text-xl sm:text-2xl font-math-digits">${lvl}</span>
+                        <span class="hidden font-comic-title text-xl sm:text-2xl">${lvl}</span>
                     `;
                 } else if (isCurrent) {
                     const currentAnimClass = isMovingNow ? 'node-reveal-shrink' : 'node-current-pulse';
@@ -1193,7 +1169,7 @@
                     badgeColors = 'bg-yellow-300 text-slate-900 border-2 border-slate-900';
                     contentInside = `
                         <img src="${chapterInfo.avatar}" alt="Capítol ${lvl}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
-                        <span class="hidden font-comic-title text-xl sm:text-2xl font-math-digits">${lvl}</span>
+                        <span class="hidden font-comic-title text-xl sm:text-2xl">${lvl}</span>
                     `;
                 }
 
@@ -1328,7 +1304,7 @@
         document.getElementById('btn-dev-unlock-all').addEventListener('click', () => {
             userProgress.hasStarted = true;
             userProgress.currentLevel = TOTAL_CHAPTERS;
-            saveProgressToSupabase('MODE_PROVES_TOTS_NIVELLS');
+            saveProgressToSupabase('DEV_UNLOCK_ALL');
             openMapScreen();
         });
 
@@ -1357,66 +1333,59 @@
         // ==========================================
         // 3E. DIVISIÓ CLÀSSICA DE PRIMÀRIA (CAP. 3, 6, 8, 11, 16)
         // ==========================================
-        function buildDivisionSimulation(dividend, divisor) {
+        function buildDivisionModel(dividend, divisor) {
             const divStr = String(dividend);
             const digits = divStr.split('').map(Number);
-            const steps = [];
+            const isTwoDigitDivisor = divisor >= 10;
+            const dTen = isTwoDigitDivisor ? Math.floor(divisor / 10) : 0;
+            const dUnit = divisor % 10;
 
-            // Selecció inicial de xifres del dividend que formin un nombre >= divisor
-            let initialTakeCount = 1;
-            let currentVal = digits[0];
-            while (currentVal < divisor && initialTakeCount < digits.length) {
-                currentVal = currentVal * 10 + digits[initialTakeCount];
-                initialTakeCount++;
+            let initialTake = 1;
+            let partial = digits[0];
+            while (partial < divisor && initialTake < digits.length) {
+                partial = partial * 10 + digits[initialTake];
+                initialTake++;
             }
 
-            let idx = initialTakeCount - 1;
-            let rowIdx = 0;
+            const steps = [];
+            let curIdx = initialTake - 1;
+            let curVal = partial;
 
             while (true) {
-                const qDigit = Math.floor(currentVal / divisor);
-                const rem = currentVal % divisor;
-                const remStr = String(rem);
-                const hasNextDigit = idx + 1 < digits.length;
-                const nextDigit = hasNextDigit ? digits[idx + 1] : null;
-                const nextVal = hasNextDigit ? rem * 10 + nextDigit : null;
+                const q = Math.floor(curVal / divisor);
+                const rem = curVal - q * divisor;
+                const endCol = curIdx;
 
-                // Per a divisors de 2 xifres: càlcul de la minicaixa (desenes prestades)
-                let minicaixa = 0;
-                let unitsRem = rem;
-                let tensRem = 0;
-                if (divisor >= 10) {
-                    const unitsDiv = divisor % 10;
-                    const lastDigitCur = currentVal % 10;
-                    const prodUnits = qDigit * unitsDiv;
-                    while (minicaixa * 10 + lastDigitCur < prodUnits) {
-                        minicaixa++;
+                let borrowTens = 0;
+                if (isTwoDigitDivisor) {
+                    const lastDigit = curVal % 10;
+                    const prodUnits = q * dUnit;
+                    if (lastDigit < prodUnits) {
+                        borrowTens = Math.ceil((prodUnits - lastDigit) / 10);
                     }
-                    unitsRem = (minicaixa * 10 + lastDigitCur) - prodUnits;
-                    tensRem = Math.floor(rem / 10);
                 }
 
+                const nextIdx = curIdx + 1;
+                const hasBringDown = nextIdx < digits.length;
+                const broughtDigit = hasBringDown ? digits[nextIdx] : null;
+                const nextCurVal = hasBringDown ? rem * 10 + broughtDigit : rem;
+
                 steps.push({
-                    stepIdx: steps.length,
-                    rowIdx,
-                    endCol: idx,
-                    currentVal,
-                    qDigit,
+                    stepIndex: steps.length,
+                    endCol,
+                    curVal,
+                    q,
                     rem,
-                    remStr,
-                    minicaixa,
-                    unitsRem,
-                    tensRem,
-                    hasNextDigit,
-                    nextDigit,
-                    nextCol: hasNextDigit ? idx + 1 : null,
-                    nextVal
+                    borrowTens,
+                    hasBringDown,
+                    broughtDigit,
+                    nextCol: hasBringDown ? nextIdx : null,
+                    nextCurVal
                 });
 
-                if (!hasNextDigit) break;
-                idx++;
-                rowIdx++;
-                currentVal = nextVal;
+                if (!hasBringDown) break;
+                curIdx = nextIdx;
+                curVal = nextCurVal;
             }
 
             return {
@@ -1424,111 +1393,126 @@
                 divisor,
                 divStr,
                 digits,
-                initialTakeCount,
+                isTwoDigitDivisor,
+                dTen,
+                dUnit,
+                initialTake,
                 steps,
-                quotient: Math.floor(dividend / divisor),
-                remainder: dividend % divisor
+                finalRemainder: steps[steps.length - 1].rem
             };
         }
 
         function createRandomDivisionOp(config, excludeKey = null) {
             const { dividendDigits, divisorDigits } = config;
-            let dividend = 25;
-            let divisor = 3;
+            const minDivd = Math.pow(10, dividendDigits - 1);
+            const maxDivd = Math.pow(10, dividendDigits) - 1;
+            const minDivs = divisorDigits === 1 ? 2 : 12;
+            const maxDivs = divisorDigits === 1 ? 9 : 89;
+
+            let dividend = minDivd;
+            let divisor = minDivs;
             let guard = 0;
-
-            while (guard < 60) {
+            while (guard < 80) {
                 guard++;
-                if (divisorDigits === 1) {
-                    divisor = Math.floor(Math.random() * 8) + 2; // 2..9
-                } else {
-                    divisor = Math.floor(Math.random() * 88) + 12; // 12..99
-                }
-
-                const minDiv = Math.pow(10, dividendDigits - 1);
-                const maxDiv = Math.pow(10, dividendDigits) - 1;
-                dividend = Math.floor(Math.random() * (maxDiv - minDiv + 1)) + minDiv;
-
+                dividend = Math.floor(Math.random() * (maxDivd - minDivd + 1)) + minDivd;
+                divisor = Math.floor(Math.random() * (maxDivs - minDivs + 1)) + minDivs;
+                if (divisorDigits === 2 && divisor % 10 === 0) divisor += 3;
                 if (dividend <= divisor) continue;
                 const key = `${dividend}/${divisor}`;
-                if (key === excludeKey) continue;
-
-                // Al nivell 3 (2÷1), ens assegurem que hi hagi casos on la primera xifra sigui menor que el divisor (ex: 25 ÷ 3)
-                if (dividendDigits === 2 && divisorDigits === 1 && guard < 25) {
-                    if (Math.floor(dividend / 10) >= divisor) continue;
-                }
-                break;
+                if (key !== excludeKey) break;
             }
-
-            return buildDivisionSimulation(dividend, divisor);
+            return buildDivisionModel(dividend, divisor);
         }
 
-        function generateDivisionOperations(config) {
-            const ops = [];
+        function generateDivisionOps(config) {
+            const list = [];
             const used = new Set();
-            while (ops.length < config.totalOps) {
+            while (list.length < config.totalOps) {
                 const op = createRandomDivisionOp(config);
-                const key = `${op.dividend}/${op.divisor}`;
-                if (!used.has(key)) {
-                    used.add(key);
-                    ops.push(op);
+                const k = `${op.dividend}/${op.divisor}`;
+                if (!used.has(k)) {
+                    used.add(k);
+                    list.push(op);
                 }
             }
-            return ops;
+            return list;
         }
 
-        function initPrimaryDivisionGame(config) {
+        function buildDivisionFieldList(op) {
+            const order = [];
+            const values = {};
+            op.steps.forEach((st, idx) => {
+                const qId = `q_${idx}`;
+                order.push(qId);
+                values[qId] = '';
+
+                if (op.isTwoDigitDivisor && st.borrowTens > 0) {
+                    const mId = `m_${idx}`;
+                    order.push(mId);
+                    values[mId] = '';
+                }
+
+                const remStr = String(st.rem);
+                for (let c = 0; c < remStr.length; c++) {
+                    const rId = `r_${idx}_${c}`;
+                    order.push(rId);
+                    values[rId] = '';
+                }
+
+                if (st.hasBringDown) {
+                    const bId = `b_${idx}`;
+                    order.push(bId);
+                    values[bId] = '';
+                }
+            });
+            return { order, values };
+        }
+
+        function initPrimaryDivisionGame(config, batchOptions = null) {
             stopQuizTimer();
-            const operations = generateDivisionOperations(config);
+            const operations = batchOptions ? [batchOptions.op] : generateDivisionOps(config);
+            const firstFields = buildDivisionFieldList(operations[0]);
 
             activeDivision = {
                 config,
                 operations,
                 currentIndex: 0,
-                correctCount: 0,
-                levelErrors: 0,
+                selectedTake: operations[0].initialTake,
+                activeField: firstFields.order[0] || '',
+                fieldOrder: firstFields.order,
+                values: firstFields.values,
+                correctCount: batchOptions ? batchOptions.correctCount : 0,
+                levelErrors: batchOptions ? batchOptions.levelErrors : 0,
                 isLocked: false,
-                state: null
+                onBatchItemDone: batchOptions ? batchOptions.onDone : null
             };
 
-            const container = document.getElementById('chapter-dynamic-content');
-            const isTwoDigitDivisor = config.divisorDigits === 2;
+            const totalHeader = batchOptions ? batchOptions.totalItems : config.totalOps;
+            const currentHeader = batchOptions ? (batchOptions.itemIndex + 1) : 1;
 
+            const container = document.getElementById('chapter-dynamic-content');
             container.innerHTML = `
-                <div class="bg-amber-50 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-3.5 sm:p-5 relative overflow-hidden">
-                    <!-- Barra superior -->
+                <div class="bg-amber-50 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-4 sm:p-5 relative overflow-hidden">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-3 bg-white border-3 border-slate-900 px-3 py-2 shadow-[3px_3px_0px_#0f172a]">
                         <span class="bg-pink-500 text-white font-comic-title text-xs sm:text-base px-2.5 py-0.5 border-2 border-slate-900">
                             ${config.label}
                         </span>
                         <span id="div-progress-label" class="font-math-digits text-lg sm:text-xl text-slate-900">
-                            1 / ${config.totalOps}
+                            ${currentHeader} / ${totalHeader}
                         </span>
                     </div>
 
-                    <!-- 5 punts de progrés -->
-                    <div class="grid grid-cols-5 gap-2 mb-3">
-                        ${Array.from({ length: config.totalOps }, (_, i) => `
-                            <div id="div-dot-${i}" class="h-3 border-2 border-slate-900 bg-white transition-colors"></div>
-                        `).join('')}
+                    <div class="grid gap-1.5 mb-4" style="grid-template-columns: repeat(${totalHeader}, minmax(0, 1fr));">
+                        ${Array.from({ length: totalHeader }, (_, i) => {
+                            let bg = 'bg-white';
+                            if (batchOptions && i < batchOptions.itemIndex) bg = 'bg-emerald-400';
+                            return `<div id="div-dot-${i}" class="h-3 border-2 border-slate-900 ${bg} transition-colors"></div>`;
+                        }).join('')}
                     </div>
 
-                    <!-- Indicador de pregunta -->
-                    <div id="div-step-banner" class="mb-2.5 text-center">
-                        <!-- Es pinta dinàmicament -->
-                    </div>
+                    <div id="div-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-4 sm:p-6 mb-4 relative flex flex-col items-center overflow-x-auto">
+                        <div id="div-grid-workspace" class="inline-block"></div>
 
-                    <!-- Alerta d'error immediata -->
-                    <div id="div-error-alert" class="hidden mb-3 bg-rose-100 border-3 border-rose-600 text-rose-900 font-bold text-xs sm:text-sm p-2.5 rounded-xl shadow-[3px_3px_0px_#9f1239]">
-                    </div>
-
-                    <!-- Graella tipus quadern amb caixa en L -->
-                    <div id="div-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-3.5 sm:p-5 mb-3.5 relative overflow-x-auto">
-                        <div id="div-notebook-grid" class="flex justify-center">
-                            <!-- Graella CSS Grid de quadern -->
-                        </div>
-
-                        <!-- Pop-up visual petit de ncha.png o caca.png -->
                         <div id="div-feedback-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center z-30">
                             <div class="bg-white/95 border-3 border-slate-900 shadow-[4px_4px_0px_#0f172a] rounded-2xl p-2 flex flex-col items-center">
                                 <img id="div-feedback-img" src="ncha.png" alt="Resultat" class="w-16 h-16 sm:w-20 sm:h-20 object-contain">
@@ -1537,14 +1521,13 @@
                         </div>
                     </div>
 
-                    <!-- Teclat numèric del 0 al 9 + Esborrar + Comprovar -->
-                    <div id="div-numpad-area" class="max-w-sm mx-auto">
+                    <div class="max-w-sm mx-auto">
                         <div class="grid grid-cols-5 gap-2 mb-2.5">
                             ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(num => `
                                 <button 
                                     type="button" 
                                     data-div-digit="${num}"
-                                    class="comic-btn bg-white hover:bg-yellow-200 active:bg-yellow-300 text-slate-900 font-math-digits text-2xl sm:text-3xl py-2 cursor-pointer"
+                                    class="comic-btn bg-white hover:bg-yellow-200 active:bg-yellow-300 text-slate-900 font-math-digits text-2xl sm:text-3xl py-2.5 cursor-pointer"
                                 >
                                     ${num}
                                 </button>
@@ -1555,14 +1538,14 @@
                             <button 
                                 id="btn-div-clear" 
                                 type="button" 
-                                class="comic-btn bg-rose-200 hover:bg-rose-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2 cursor-pointer"
+                                class="comic-btn bg-rose-200 hover:bg-rose-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2.5 cursor-pointer"
                             >
                                 &lt;- ESBORRAR
                             </button>
                             <button 
                                 id="btn-div-check" 
                                 type="button" 
-                                class="comic-btn bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2 cursor-pointer"
+                                class="comic-btn bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2.5 cursor-pointer"
                             >
                                 COMPROVAR!
                             </button>
@@ -1580,697 +1563,182 @@
             document.getElementById('btn-div-clear').addEventListener('click', handleDivisionBackspace);
             document.getElementById('btn-div-check').addEventListener('click', handleDivisionCheck);
 
-            setupDivisionOperationState(operations[0]);
             renderCurrentDivisionOp();
-        }
-
-        function setupDivisionOperationState(op) {
-            hideDivisionErrorAlert();
-            activeDivision.state = {
-                selectedDigitsCount: 0,      // Quantes xifres inicials ha marcat l'usuari
-                currentStepIdx: 0,           // Pas actual de la divisió
-                phase: 'select_digits',      // 'select_digits' | 'quotient' | 'minicaixa' | 'rem_units' | 'rem_tens' | 'rem_single' | 'bring_down'
-                activeField: '',
-                quotientValues: {},          // { stepIdx: '6' }
-                minicaixaValues: {},         // { 'row_col': '2' }
-                remValues: {},               // { 'row_col': '0' }
-                broughtDownValues: {}        // { 'row_col': '4' }
-            };
-        }
-
-        function showDivisionErrorAlert(msg) {
-            const box = document.getElementById('div-error-alert');
-            if (!box) return;
-            box.textContent = msg;
-            box.classList.remove('hidden');
-            box.classList.remove('comic-shake');
-            void box.offsetWidth;
-            box.classList.add('comic-shake');
-        }
-
-        function hideDivisionErrorAlert() {
-            const box = document.getElementById('div-error-alert');
-            if (box) box.classList.add('hidden');
         }
 
         function renderCurrentDivisionOp() {
             const op = activeDivision.operations[activeDivision.currentIndex];
-            const st = activeDivision.state;
-            if (!op || !st) return;
+            if (!op) return;
 
-            document.getElementById('div-progress-label').textContent = `${activeDivision.currentIndex + 1} / ${activeDivision.config.totalOps}`;
-
-            for (let i = 0; i < activeDivision.config.totalOps; i++) {
-                const dot = document.getElementById(`div-dot-${i}`);
-                if (!dot) continue;
-                if (i === activeDivision.currentIndex) {
-                    dot.classList.add('ring-2', 'ring-pink-500');
-                } else {
-                    dot.classList.remove('ring-2', 'ring-pink-500');
-                }
-            }
-
-            // Banner només amb la pregunta
-            const banner = document.getElementById('div-step-banner');
-            const step = op.steps[st.currentStepIdx];
-            if (banner) {
-                let text = "";
-                if (st.phase === 'select_digits') {
-                    text = `Quines primeres xifres del dividend formen un nombre ≥ ${op.divisor}?`;
-                } else if (st.phase === 'quotient') {
-                    text = `Quina xifra va al quocient per dividir ${step.currentVal} ÷ ${op.divisor}?`;
-                } else if (st.phase === 'minicaixa') {
-                    text = `Quantes desenes agafes prestades a la minicaixa?`;
-                } else if (st.phase === 'rem_units') {
-                    text = `Quin és el residu de les unitats?`;
-                } else if (st.phase === 'rem_tens') {
-                    text = `Quin és el residu de les desenes?`;
-                } else if (st.phase === 'rem_single') {
-                    text = `Quin és el residu?`;
-                } else if (st.phase === 'bring_down') {
-                    text = `Quina xifra toca baixar ara?`;
-                }
-                banner.innerHTML = `<span class="inline-block bg-yellow-200 border-2 border-slate-900 font-bold text-xs sm:text-sm px-3 py-1 rounded-full text-slate-900">${text}</span>`;
-            }
-
-            const gridContainer = document.getElementById('div-notebook-grid');
-            if (!gridContainer) return;
-
-            const divCols = op.digits.length;
-            const divisorStr = String(op.divisor);
-            const rightCols = Math.max(divisorStr.length, op.steps.length);
-            const totalRows = op.steps.length + 1;
-
-            // Construcció de la graella tipus quadern:
-            // Esquerra: Dividend i residus | Dreta (amb L de divisió): Divisor a dalt i Quocient a sota
-            let leftRowsHtml = '';
-
-            let dividendRowCells = '';
-            for (let c = 0; c < divCols; c++) {
-                const isSelected = c < st.selectedDigitsCount;
-                const isClickableSelect = st.phase === 'select_digits';
-                const archBorder = isSelected
-                    ? 'border-t-4 border-pink-600 rounded-t-xl bg-pink-50'
-                    : 'border-t-4 border-transparent';
-                const hoverClass = isClickableSelect
-                    ? 'cursor-pointer hover:bg-yellow-100 transition-colors'
-                    : '';
-
-                const showMcHere = op.divisor >= 10 && st.currentStepIdx === 0 && c === op.steps[0].endCol &&
-                    (st.phase === 'minicaixa' || st.minicaixaValues[`0_${c}`] !== undefined);
-                const mcKey = `0_${c}`;
-                const mcVal = st.minicaixaValues[mcKey] ?? '';
-                const mcActive = st.activeField === `mc_${mcKey}`;
-
-                const mcHtml = showMcHere ? `
-                    <button 
-                        type="button"
-                        data-div-field="mc_${mcKey}"
-                        title="Minicaixa (desenes prestades)"
-                        class="absolute -top-2 -left-2 w-6 h-6 sm:w-7 sm:h-7 rounded-md font-math-digits text-xs sm:text-sm flex items-center justify-center z-20 cursor-pointer ${mcActive ? 'bg-yellow-300 border-3 border-pink-600 text-pink-900 scale-110' : 'bg-sky-100 border-2 border-sky-700 text-sky-900'}"
-                    >
-                        ${mcVal}
-                    </button>
-                ` : '';
-
-                dividendRowCells += `
-                    <div 
-                        data-div-select-col="${c}"
-                        class="relative w-12 h-14 sm:w-14 sm:h-16 border border-slate-200 flex items-center justify-center font-math-digits text-3xl sm:text-4xl text-slate-900 ${archBorder} ${hoverClass}"
-                    >
-                        ${mcHtml}
-                        <span>${op.digits[c]}</span>
-                    </div>
-                `;
-            }
-            leftRowsHtml += `<div class="flex">${dividendRowCells}</div>`;
-
-            for (let r = 1; r < totalRows; r++) {
-                let rowCells = '';
-
-                for (let c = 0; c < divCols; c++) {
-                    const remKey = `${r}_${c}`;
-                    const bdKey = `${r}_${c}`;
-                    const hasRemBox = st.remValues[remKey] !== undefined || st.activeField === `rem_${remKey}`;
-                    const hasBdBox = st.broughtDownValues[bdKey] !== undefined || st.activeField === `bd_${bdKey}`;
-
-                    const showMcRow = op.divisor >= 10 && st.currentStepIdx === r && c === op.steps[r]?.endCol &&
-                        (st.phase === 'minicaixa' || st.minicaixaValues[`${r}_${c}`] !== undefined);
-                    const mcKey = `${r}_${c}`;
-                    const mcVal = st.minicaixaValues[mcKey] ?? '';
-                    const mcActive = st.activeField === `mc_${mcKey}`;
-
-                    const mcHtml = showMcRow ? `
-                        <button 
-                            type="button"
-                            data-div-field="mc_${mcKey}"
-                            title="Minicaixa (desenes prestades)"
-                            class="absolute -top-2 -left-2 w-6 h-6 sm:w-7 sm:h-7 rounded-md font-math-digits text-xs sm:text-sm flex items-center justify-center z-20 cursor-pointer ${mcActive ? 'bg-yellow-300 border-3 border-pink-600 text-pink-900 scale-110' : 'bg-sky-100 border-2 border-sky-700 text-sky-900'}"
-                        >
-                            ${mcVal}
-                        </button>
-                    ` : '';
-
-                    if (hasRemBox) {
-                        const val = st.remValues[remKey] ?? '';
-                        const isActive = st.activeField === `rem_${remKey}`;
-                        const boxStyle = isActive
-                            ? 'bg-yellow-200 border-3 border-pink-600 text-pink-800 scale-105'
-                            : 'bg-slate-50 border-2 border-slate-900 text-slate-900';
-
-                        rowCells += `
-                            <div class="relative w-12 h-14 sm:w-14 sm:h-16 border border-slate-200 flex items-center justify-center">
-                                ${mcHtml}
-                                <button type="button" data-div-field="rem_${remKey}" class="w-10 h-11 sm:w-11 sm:h-12 rounded-lg font-math-digits text-2xl sm:text-3xl flex items-center justify-center cursor-pointer ${boxStyle}">
-                                    ${val}
-                                </button>
-                            </div>
-                        `;
-                    } else if (hasBdBox) {
-                        const val = st.broughtDownValues[bdKey] ?? '';
-                        const isActive = st.activeField === `bd_${bdKey}`;
-                        const boxStyle = isActive
-                            ? 'bg-yellow-200 border-3 border-pink-600 text-pink-800 scale-105'
-                            : 'bg-amber-50 border-2 border-slate-900 text-slate-900';
-
-                        rowCells += `
-                            <div class="relative w-12 h-14 sm:w-14 sm:h-16 border border-slate-200 flex items-center justify-center">
-                                ${mcHtml}
-                                <button type="button" data-div-field="bd_${bdKey}" class="w-10 h-11 sm:w-11 sm:h-12 rounded-lg font-math-digits text-2xl sm:text-3xl flex items-center justify-center cursor-pointer ${boxStyle}">
-                                    ${val}
-                                </button>
-                            </div>
-                        `;
+            if (!activeDivision.onBatchItemDone) {
+                document.getElementById('div-progress-label').textContent = `${activeDivision.currentIndex + 1} / ${activeDivision.config.totalOps}`;
+                for (let i = 0; i < activeDivision.config.totalOps; i++) {
+                    const dot = document.getElementById(`div-dot-${i}`);
+                    if (!dot) continue;
+                    if (i === activeDivision.currentIndex) {
+                        dot.classList.add('ring-2', 'ring-pink-500');
                     } else {
-                        rowCells += `<div class="w-12 h-14 sm:w-14 sm:h-16 border border-slate-200"></div>`;
+                        dot.classList.remove('ring-2', 'ring-pink-500');
                     }
                 }
-                leftRowsHtml += `<div class="flex">${rowCells}</div>`;
             }
 
-            // Part dreta: L clàssica de divisió (línia vertical només a l'alçada del divisor + línia horitzontal sota el divisor)
-            let divisorCellsHtml = '';
-            for (let i = 0; i < rightCols; i++) {
-                const digitChar = divisorStr[i] ?? '';
-                divisorCellsHtml += `
-                    <div class="w-12 h-14 sm:w-14 sm:h-16 flex items-center justify-center font-math-digits text-3xl sm:text-4xl text-slate-900">
-                        ${digitChar}
+            const ws = document.getElementById('div-grid-workspace');
+            const nCols = op.digits.length;
+            const actF = activeDivision.activeField;
+
+            // Arquet superior sobre les primeres xifres del dividend
+            let arcHtml = `<div class="flex items-end mb-1">`;
+            for (let c = 0; c < nCols; c++) {
+                const inArc = c < activeDivision.selectedTake;
+                const arcBorder = inArc ? 'border-t-4 border-pink-600 rounded-t-xl h-2.5' : 'h-2.5';
+                arcHtml += `<div class="w-12 sm:w-14 ${arcBorder}"></div>`;
+            }
+            arcHtml += `</div>`;
+
+            // Fila principal: Dividend a l'esquerra + Caixa en L amb Divisor a dalt i Quocient a sota
+            let mainTopHtml = `<div class="flex items-start">`;
+
+            // Dividend (amb minicaixa al pas 0 si aplica)
+            mainTopHtml += `<div class="flex items-center pr-2">`;
+            for (let c = 0; c < nCols; c++) {
+                const step0 = op.steps[0];
+                const showMini0 = op.isTwoDigitDivisor && step0.borrowTens > 0 && c === step0.endCol;
+                let miniHtml = '';
+                if (showMini0) {
+                    const mId = 'm_0';
+                    const isAct = actF === mId;
+                    const mVal = activeDivision.values[mId] ?? '';
+                    miniHtml = `
+                        <button type="button" data-div-field="${mId}" title="Minicaixa desenes prestades" class="w-6 h-6 sm:w-7 sm:h-7 rounded text-xs sm:text-sm font-math-digits flex items-center justify-center mr-0.5 cursor-pointer ${isAct ? 'bg-yellow-300 border-2 border-pink-600 text-pink-900 scale-110' : 'bg-sky-100 border-2 border-sky-700 text-sky-900'}">
+                            ${mVal}
+                        </button>
+                    `;
+                }
+                mainTopHtml += `
+                    <div class="w-12 sm:w-14 h-12 sm:h-14 flex items-center justify-center">
+                        ${miniHtml}
+                        <span class="font-math-digits text-3xl sm:text-4xl text-slate-900">${op.digits[c]}</span>
                     </div>
                 `;
             }
+            mainTopHtml += `</div>`;
 
-            let quotientCellsHtml = '';
-            for (let s = 0; s < rightCols; s++) {
-                if (s < op.steps.length) {
-                    const qVal = st.quotientValues[s] ?? '';
-                    const isActive = st.activeField === `q_${s}`;
-                    const isFuture = s > st.currentStepIdx;
-                    const qStyle = isActive
-                        ? 'bg-yellow-200 border-4 border-pink-600 text-pink-700 scale-105'
-                        : (qVal !== '' ? 'bg-emerald-50 border-3 border-slate-900 text-slate-900' : 'bg-slate-50 border-2 border-dashed border-slate-400 text-slate-400');
-
-                    quotientCellsHtml += `
-                        <div class="w-12 h-14 sm:w-14 sm:h-16 flex items-center justify-center">
-                            <button 
-                                type="button" 
-                                data-div-field="q_${s}"
-                                ${isFuture ? 'disabled' : ''}
-                                class="w-10 h-11 sm:w-12 sm:h-13 rounded-xl font-math-digits text-2xl sm:text-3xl flex items-center justify-center ${isFuture ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'} ${qStyle}"
-                            >
-                                ${qVal}
-                            </button>
-                        </div>
-                    `;
-                } else {
-                    quotientCellsHtml += `<div class="w-12 h-14 sm:w-14 sm:h-16"></div>`;
-                }
-            }
-
-            gridContainer.innerHTML = `
-                <div class="inline-flex items-start bg-white border-2 border-slate-300 p-1 rounded-xl select-none">
-                    <!-- Columna esquerra: Dividend + Residus -->
-                    <div class="flex flex-col">
-                        ${leftRowsHtml}
-                    </div>
-
-                    <!-- Columna dreta: L de divisió (Divisor dins la L / Quocient a sota) -->
-                    <div class="flex flex-col">
-                        <div class="flex border-l-4 border-b-4 border-slate-900 bg-sky-50">
-                            ${divisorCellsHtml}
-                        </div>
-                        <div class="flex pt-1">
-                            ${quotientCellsHtml}
-                        </div>
-                    </div>
+            // Part dreta: L clàssica (línia vertical a l'esquerra i horitzontal sota el divisor)
+            mainTopHtml += `<div class="flex flex-col">`;
+            mainTopHtml += `
+                <div class="border-l-4 border-b-4 border-slate-900 px-3 sm:px-4 py-1.5 min-w-[96px] sm:min-w-[116px] text-center">
+                    <span class="font-math-digits text-3xl sm:text-4xl text-slate-900">${op.divisor}</span>
                 </div>
             `;
+            // Caselles del quocient sota la L
+            mainTopHtml += `<div class="flex items-center gap-1.5 pt-2 pl-2">`;
+            op.steps.forEach((st, idx) => {
+                const qId = `q_${idx}`;
+                const isAct = actF === qId;
+                const qVal = activeDivision.values[qId] ?? '';
+                mainTopHtml += `
+                    <button type="button" data-div-field="${qId}" class="w-10 h-11 sm:w-11 sm:h-12 rounded-xl font-math-digits text-2xl sm:text-3xl flex items-center justify-center cursor-pointer ${isAct ? 'bg-yellow-200 border-4 border-pink-600 text-pink-700 scale-105' : 'bg-slate-50 border-3 border-slate-900 text-slate-900'}">
+                        ${qVal}
+                    </button>
+                `;
+            });
+            mainTopHtml += `</div></div></div>`;
 
-            // Selecció interactiva de les primeres xifres del dividend
-            gridContainer.querySelectorAll('[data-div-select-col]').forEach(cell => {
-                cell.addEventListener('click', () => {
-                    if (activeDivision.isLocked || st.phase !== 'select_digits') return;
-                    const colIdx = parseInt(cell.dataset.divSelectCol, 10);
-                    st.selectedDigitsCount = colIdx + 1;
-                    hideDivisionErrorAlert();
+            // Files inferiors de residus parcials i xifres baixades sota el dividend
+            let subRowsHtml = `<div class="flex flex-col gap-1.5 mt-1">`;
+            op.steps.forEach((st, idx) => {
+                const remStr = String(st.rem);
+                const isLastStep = idx === op.steps.length - 1;
+                const nextStep = !isLastStep ? op.steps[idx + 1] : null;
+                const showNextMini = nextStep && op.isTwoDigitDivisor && nextStep.borrowTens > 0;
 
-                    const chosenNum = Number(op.digits.slice(0, st.selectedDigitsCount).join(''));
-                    if (st.selectedDigitsCount === op.initialTakeCount && chosenNum >= op.divisor) {
-                        st.phase = 'quotient';
-                        st.activeField = 'q_0';
-                        document.getElementById('arale-speech').textContent = `Molt bé! Ara posa la primera xifra del quocient!`;
-                    } else if (chosenNum < op.divisor) {
-                        document.getElementById('arale-speech').textContent = `${chosenNum} és més petit que ${op.divisor}! Agafa una xifra més.`;
+                subRowsHtml += `<div class="flex items-center">`;
+                for (let c = 0; c < nCols; c++) {
+                    const remOffset = c - (st.endCol - (remStr.length - 1));
+                    if (remOffset >= 0 && remOffset < remStr.length) {
+                        const rId = `r_${idx}_${remOffset}`;
+                        const isAct = actF === rId;
+                        const rVal = activeDivision.values[rId] ?? '';
+                        const finalCurve = isLastStep && remOffset === remStr.length - 1 ? 'rounded-b-2xl border-b-4 border-emerald-700' : 'rounded-xl';
+                        subRowsHtml += `
+                            <div class="w-12 sm:w-14 flex justify-center">
+                                <button type="button" data-div-field="${rId}" class="w-10 h-11 sm:w-11 sm:h-12 ${finalCurve} font-math-digits text-2xl sm:text-3xl flex items-center justify-center cursor-pointer ${isAct ? 'bg-yellow-200 border-4 border-pink-600 text-pink-700 scale-105' : 'bg-amber-50 border-3 border-slate-900 text-slate-900'}">
+                                    ${rVal}
+                                </button>
+                            </div>
+                        `;
+                    } else if (st.hasBringDown && c === st.nextCol) {
+                        const bId = `b_${idx}`;
+                        const isAct = actF === bId;
+                        const bVal = activeDivision.values[bId] ?? '';
+                        let miniNextHtml = '';
+                        if (showNextMini && nextStep.endCol === c) {
+                            const mId = `m_${idx + 1}`;
+                            const isMAct = actF === mId;
+                            const mVal = activeDivision.values[mId] ?? '';
+                            miniNextHtml = `
+                                <button type="button" data-div-field="${mId}" title="Minicaixa desenes prestades" class="w-6 h-6 rounded text-xs font-math-digits flex items-center justify-center mr-0.5 cursor-pointer ${isMAct ? 'bg-yellow-300 border-2 border-pink-600 text-pink-900 scale-110' : 'bg-sky-100 border-2 border-sky-700 text-sky-900'}">
+                                    ${mVal}
+                                </button>
+                            `;
+                        }
+                        subRowsHtml += `
+                            <div class="w-12 sm:w-14 flex items-center justify-center">
+                                ${miniNextHtml}
+                                <button type="button" data-div-field="${bId}" class="w-10 h-11 sm:w-11 sm:h-12 rounded-xl font-math-digits text-2xl sm:text-3xl flex items-center justify-center cursor-pointer ${isAct ? 'bg-yellow-200 border-4 border-sky-600 text-sky-800 scale-105' : 'bg-sky-50 border-3 border-slate-900 text-slate-900'}">
+                                    ${bVal}
+                                </button>
+                            </div>
+                        `;
                     } else {
-                        showDivisionErrorAlert(`Amb ${op.digits.slice(0, op.initialTakeCount).join('')} ja en tens prou perquè és ≥ ${op.divisor}!`);
+                        subRowsHtml += `<div class="w-12 sm:w-14"></div>`;
                     }
+                }
+                subRowsHtml += `</div>`;
+            });
+            subRowsHtml += `</div>`;
+
+            ws.innerHTML = arcHtml + mainTopHtml + subRowsHtml;
+
+            ws.querySelectorAll('button[data-div-field]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (activeDivision.isLocked) return;
+                    activeDivision.activeField = btn.dataset.divField;
                     renderCurrentDivisionOp();
                 });
             });
-
-            // Permetre clicar una casella ja omplerta per editar-la abans de prémer COMPROVAR!
-            gridContainer.querySelectorAll('button[data-div-field]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    if (activeDivision.isLocked) return;
-                    const f = btn.dataset.divField;
-                    if (f === `q_${st.currentStepIdx}`) {
-                        clearCurrentDivisionStepAttempt();
-                        st.phase = 'quotient';
-                        st.activeField = f;
-                        renderCurrentDivisionOp();
-                    } else if (f.startsWith('mc_')) {
-                        st.phase = 'minicaixa';
-                        st.activeField = f;
-                        renderCurrentDivisionOp();
-                    } else if (f.startsWith('rem_')) {
-                        const r = st.currentStepIdx + 1;
-                        const col = Number(f.split('_')[2]);
-                        if (op.divisor >= 10) {
-                            st.phase = col === op.steps[st.currentStepIdx].endCol ? 'rem_units' : 'rem_tens';
-                        } else {
-                            st.phase = 'rem_single';
-                        }
-                        st.activeField = f;
-                        renderCurrentDivisionOp();
-                    } else if (f.startsWith('bd_')) {
-                        st.phase = 'bring_down';
-                        st.activeField = f;
-                        renderCurrentDivisionOp();
-                    }
-                });
-            });
-        }
-
-        function clearCurrentDivisionStepAttempt() {
-            const op = activeDivision.operations[activeDivision.currentIndex];
-            const st = activeDivision.state;
-            if (!op || !st) return;
-            const step = op.steps[st.currentStepIdx];
-            if (!step) return;
-
-            const r = step.rowIdx + 1;
-            delete st.quotientValues[st.currentStepIdx];
-            delete st.minicaixaValues[`${step.rowIdx}_${step.endCol}`];
-            for (let c = 0; c < op.digits.length; c++) {
-                delete st.remValues[`${r}_${c}`];
-                delete st.broughtDownValues[`${r}_${c}`];
-            }
-            hideDivisionErrorAlert();
         }
 
         function handleDivisionDigit(digit) {
             if (activeDivision.isLocked) return;
-            const op = activeDivision.operations[activeDivision.currentIndex];
-            const st = activeDivision.state;
-            if (!op || !st) return;
-            const step = op.steps[st.currentStepIdx];
-            if (!step) return;
+            const f = activeDivision.activeField;
+            if (!f) return;
 
-            const d = Number(digit);
-            hideDivisionErrorAlert();
-
-            if (st.phase === 'select_digits') {
-                document.getElementById('arale-speech').textContent = "Primer fes clic damunt les xifres del dividend per marcar-les!";
-                return;
+            activeDivision.values[f] = String(digit);
+            const idx = activeDivision.fieldOrder.indexOf(f);
+            if (idx >= 0 && idx + 1 < activeDivision.fieldOrder.length) {
+                activeDivision.activeField = activeDivision.fieldOrder[idx + 1];
             }
-
-            if (st.phase === 'quotient') {
-                st.quotientValues[st.currentStepIdx] = String(d);
-
-                if (op.divisor < 10) {
-                    // Divisor d'1 xifra: no autocomprovem! Preparem les caselles del residu perquè l'alumne l'escrigui i premi COMPROVAR!
-                    const r = step.rowIdx + 1;
-                    if (step.remStr.length === 2 && st.remValues[`${r}_${step.endCol - 1}`] === undefined) {
-                        st.remValues[`${r}_${step.endCol - 1}`] = '';
-                    }
-                    if (st.remValues[`${r}_${step.endCol}`] === undefined) {
-                        st.remValues[`${r}_${step.endCol}`] = '';
-                    }
-                    st.phase = 'rem_single';
-                    st.activeField = `rem_${r}_${step.endCol}`;
-                    renderCurrentDivisionOp();
-                    return;
-                }
-
-                // Divisor de 2 xifres: mode tanteig sense autocomprovar el residu final
-                if (d === 0 && step.qDigit === 0) {
-                    const r = step.rowIdx + 1;
-                    if (step.rem >= 10 && st.remValues[`${r}_${step.endCol - 1}`] === undefined) {
-                        st.remValues[`${r}_${step.endCol - 1}`] = '';
-                    }
-                    if (st.remValues[`${r}_${step.endCol}`] === undefined) {
-                        st.remValues[`${r}_${step.endCol}`] = '';
-                    }
-                    st.phase = 'rem_units';
-                    st.activeField = `rem_${r}_${step.endCol}`;
-                    renderCurrentDivisionOp();
-                    return;
-                }
-
-                const mcKey = `${step.rowIdx}_${step.endCol}`;
-                if (st.minicaixaValues[mcKey] === undefined) {
-                    st.minicaixaValues[mcKey] = '';
-                }
-                st.phase = 'minicaixa';
-                st.activeField = `mc_${mcKey}`;
-                renderCurrentDivisionOp();
-                return;
-            }
-
-            if (st.phase === 'minicaixa') {
-                const mcKey = `${step.rowIdx}_${step.endCol}`;
-                st.minicaixaValues[mcKey] = String(d);
-
-                // Saltem automàticament al residu de les unitats sense validar encara
-                const r = step.rowIdx + 1;
-                if (st.remValues[`${r}_${step.endCol}`] === undefined) {
-                    st.remValues[`${r}_${step.endCol}`] = '';
-                }
-                st.phase = 'rem_units';
-                st.activeField = `rem_${r}_${step.endCol}`;
-                renderCurrentDivisionOp();
-                return;
-            }
-
-            if (st.phase === 'rem_units') {
-                const r = step.rowIdx + 1;
-                st.remValues[`${r}_${step.endCol}`] = String(d);
-
-                // Si hi ha columna de desenes a l'esquerra, saltem a rem_tens; sinó ens quedem esperant COMPROVAR!
-                if (step.endCol - 1 >= 0) {
-                    if (st.remValues[`${r}_${step.endCol - 1}`] === undefined) {
-                        st.remValues[`${r}_${step.endCol - 1}`] = '';
-                    }
-                    st.phase = 'rem_tens';
-                    st.activeField = `rem_${r}_${step.endCol - 1}`;
-                }
-                renderCurrentDivisionOp();
-                return;
-            }
-
-            if (st.phase === 'rem_tens') {
-                const r = step.rowIdx + 1;
-                st.remValues[`${r}_${step.endCol - 1}`] = String(d);
-                // Mai autocomprovem: esperem que l'alumne premi COMPROVAR!
-                renderCurrentDivisionOp();
-                return;
-            }
-
-            if (st.phase === 'rem_single') {
-                const r = step.rowIdx + 1;
-                const col = Number(st.activeField.split('_')[2]);
-                st.remValues[`${r}_${col}`] = String(d);
-
-                if (step.remStr.length === 2 && col === step.endCol) {
-                    st.activeField = `rem_${r}_${step.endCol - 1}`;
-                }
-                // Mai autocomprovem: esperem que l'alumne premi COMPROVAR!
-                renderCurrentDivisionOp();
-                return;
-            }
-
-            if (st.phase === 'bring_down') {
-                const r = step.rowIdx + 1;
-                const bdKey = `${r}_${step.nextCol}`;
-                st.broughtDownValues[bdKey] = String(d);
-                // Mai autocomprovem: esperem que l'alumne premi COMPROVAR!
-                renderCurrentDivisionOp();
-            }
+            renderCurrentDivisionOp();
         }
 
         function handleDivisionBackspace() {
             if (activeDivision.isLocked) return;
-            const op = activeDivision.operations[activeDivision.currentIndex];
-            const st = activeDivision.state;
-            if (!op || !st) return;
+            const f = activeDivision.activeField;
+            if (!f) return;
 
-            hideDivisionErrorAlert();
-
-            if (st.activeField === `q_${st.currentStepIdx}`) {
-                clearCurrentDivisionStepAttempt();
-                st.phase = 'quotient';
-                st.activeField = `q_${st.currentStepIdx}`;
-                renderCurrentDivisionOp();
-                return;
-            }
-
-            if (st.activeField && st.activeField.startsWith('mc_')) {
-                const key = st.activeField.replace('mc_', '');
-                st.minicaixaValues[key] = '';
-                renderCurrentDivisionOp();
-            } else if (st.activeField && st.activeField.startsWith('rem_')) {
-                const key = st.activeField.replace('rem_', '');
-                st.remValues[key] = '';
-                renderCurrentDivisionOp();
-            } else if (st.activeField && st.activeField.startsWith('bd_')) {
-                const key = st.activeField.replace('bd_', '');
-                st.broughtDownValues[key] = '';
-                renderCurrentDivisionOp();
-            }
-        }
-
-        function registerDivisionMistake(errorText) {
-            activeDivision.levelErrors++;
-            userProgress.caques += 1;
-            updateCaquesUI();
-            saveProgressToSupabase(`ERRADA_CACA_DIV_CAP_${selectedPlayChapter}`);
-            showDivisionErrorAlert(errorText);
-
-            const card = document.getElementById('div-card');
-            if (card) {
-                card.classList.remove('comic-shake');
-                void card.offsetWidth;
-                card.classList.add('comic-shake');
-            }
-
-            if (activeDivision.levelErrors >= 3) {
-                setTimeout(() => {
-                    finishDivisionTooManyCaques();
-                }, 700);
-            }
-        }
-
-        function handleDivisionCheck() {
-            if (activeDivision.isLocked) return;
-            const op = activeDivision.operations[activeDivision.currentIndex];
-            const st = activeDivision.state;
-            if (!op || !st) return;
-            const step = op.steps[st.currentStepIdx];
-            if (!step) return;
-
-            hideDivisionErrorAlert();
-
-            if (st.phase === 'select_digits') {
-                document.getElementById('arale-speech').textContent = "Primer fes clic damunt les primeres xifres del dividend per marcar-les!";
-                return;
-            }
-
-            // Validació quan l'alumne està baixant la xifra següent del dividend
-            if (st.phase === 'bring_down') {
-                const r = step.rowIdx + 1;
-                const bdKey = `${r}_${step.nextCol}`;
-                const valStr = st.broughtDownValues[bdKey];
-                if (valStr === undefined || valStr === '') {
-                    document.getElementById('arale-speech').textContent = "Escriu la xifra que toca baixar abans de comprovar!";
-                    return;
-                }
-                if (Number(valStr) !== step.nextDigit) {
-                    registerDivisionMistake(`Aquesta no és la xifra que toca baixar! Mira el dividend i baixa el ${step.nextDigit}.`);
-                    st.broughtDownValues[bdKey] = '';
-                    renderCurrentDivisionOp();
-                    return;
-                }
-                st.currentStepIdx++;
-                st.phase = 'quotient';
-                st.activeField = `q_${st.currentStepIdx}`;
-                renderCurrentDivisionOp();
-                return;
-            }
-
-            // Validació del pas actual (quocient + minicaixa + residu) quan l'usuari prem COMPROVAR!
-            const qStr = st.quotientValues[st.currentStepIdx];
-            if (qStr === undefined || qStr === '') {
-                document.getElementById('arale-speech').textContent = "Escriu primer el quocient i el residu abans de comprovar!";
-                return;
-            }
-            const qTry = Number(qStr);
-            const r = step.rowIdx + 1;
-
-            // Cas 1: Divisor d'1 xifra
-            if (op.divisor < 10) {
-                const unitsStr = st.remValues[`${r}_${step.endCol}`];
-                const tensStr = step.remStr.length === 2 ? st.remValues[`${r}_${step.endCol - 1}`] : '0';
-                if (unitsStr === undefined || unitsStr === '' || (step.remStr.length === 2 && (tensStr === undefined || tensStr === ''))) {
-                    document.getElementById('arale-speech').textContent = "Escriu el residu abans de prémer Comprovar!";
-                    return;
-                }
-
-                if (qTry !== step.qDigit) {
-                    registerDivisionMistake(
-                        qTry * op.divisor > step.currentVal
-                            ? `T'has passat! ${qTry} × ${op.divisor} = ${qTry * op.divisor}, que és més gran que ${step.currentVal}.`
-                            : `Encara hi cap més! ${qTry} × ${op.divisor} = ${qTry * op.divisor}, sobra massa per a ${op.divisor}.`
-                    );
-                    clearCurrentDivisionStepAttempt();
-                    st.phase = 'quotient';
-                    st.activeField = `q_${st.currentStepIdx}`;
-                    renderCurrentDivisionOp();
-                    return;
-                }
-
-                const userRem = Number(tensStr || 0) * 10 + Number(unitsStr);
-                if (userRem !== step.rem) {
-                    registerDivisionMistake(`Revisa el residu: ${step.currentVal} - (${step.qDigit} × ${op.divisor}) = ${step.rem}.`);
-                    st.remValues[`${r}_${step.endCol}`] = '';
-                    if (step.remStr.length === 2) st.remValues[`${r}_${step.endCol - 1}`] = '';
-                    st.phase = 'rem_single';
-                    st.activeField = `rem_${r}_${step.endCol}`;
-                    renderCurrentDivisionOp();
-                    return;
-                }
-
-                if (step.hasNextDigit) {
-                    const bdKey = `${r}_${step.nextCol}`;
-                    st.broughtDownValues[bdKey] = '';
-                    st.phase = 'bring_down';
-                    st.activeField = `bd_${bdKey}`;
-                    renderCurrentDivisionOp();
-                } else {
-                    handleDivisionOperationSolved();
-                }
-                return;
-            }
-
-            // Cas 2: Divisor de 2 xifres (tanteig + minicaixa + residu unitats/desenes)
-            if (qTry === 0 && step.qDigit === 0) {
-                const uStr = st.remValues[`${r}_${step.endCol}`];
-                const tStr = step.rem >= 10 ? st.remValues[`${r}_${step.endCol - 1}`] : '0';
-                if (uStr === undefined || uStr === '' || (step.rem >= 10 && (tStr === undefined || tStr === ''))) {
-                    document.getElementById('arale-speech').textContent = "Escriu el residu abans de comprovar!";
-                    return;
-                }
-                const userRem = Number(tStr || 0) * 10 + Number(uStr);
-                if (userRem !== step.rem) {
-                    registerDivisionMistake(`Com que ${step.currentVal} és més petit que ${op.divisor}, el residu és ${step.rem}.`);
-                    return;
-                }
-                if (step.hasNextDigit) {
-                    const bdKey = `${r}_${step.nextCol}`;
-                    st.broughtDownValues[bdKey] = '';
-                    st.phase = 'bring_down';
-                    st.activeField = `bd_${bdKey}`;
-                    renderCurrentDivisionOp();
-                } else {
-                    handleDivisionOperationSolved();
-                }
-                return;
-            }
-
-            const mcStr = st.minicaixaValues[`${step.rowIdx}_${step.endCol}`];
-            const uStr = st.remValues[`${r}_${step.endCol}`];
-            const hasTensCol = step.endCol - 1 >= 0;
-            const tStr = hasTensCol ? st.remValues[`${r}_${step.endCol - 1}`] : '0';
-
-            if (mcStr === undefined || mcStr === '' || uStr === undefined || uStr === '' || (hasTensCol && (tStr === undefined || tStr === ''))) {
-                document.getElementById('arale-speech').textContent = "Omple la minicaixa i les caselles del residu abans de comprovar!";
-                return;
-            }
-
-            const mc = Number(mcStr);
-            const uDiv = op.divisor % 10;
-            const tDiv = Math.floor(op.divisor / 10);
-            const prodUnits = qTry * uDiv;
-            const lastDigitCur = step.currentVal % 10;
-
-            let neededMc = 0;
-            while (neededMc * 10 + lastDigitCur < prodUnits) {
-                neededMc++;
-            }
-
-            if (mc !== neededMc) {
-                registerDivisionMistake(`Revisa la minicaixa: per a ${qTry} × ${uDiv} = ${prodUnits}, necessites ${neededMc} desenes prestades.`);
-                st.minicaixaValues[`${step.rowIdx}_${step.endCol}`] = '';
-                st.phase = 'minicaixa';
-                st.activeField = `mc_${step.rowIdx}_${step.endCol}`;
-                renderCurrentDivisionOp();
-                return;
-            }
-
-            const topFormed = mc * 10 + lastDigitCur;
-            const expectedUnitsRem = topFormed - prodUnits;
-            if (Number(uStr) !== expectedUnitsRem) {
-                registerDivisionMistake(`Revisa el residu de les unitats: ${topFormed} - ${prodUnits} = ${expectedUnitsRem}.`);
-                st.remValues[`${r}_${step.endCol}`] = '';
-                st.phase = 'rem_units';
-                st.activeField = `rem_${r}_${step.endCol}`;
-                renderCurrentDivisionOp();
-                return;
-            }
-
-            const tensProdPlusCarry = qTry * tDiv + mc;
-            const remainingDividendTens = Math.floor(step.currentVal / 10);
-
-            if (tensProdPlusCarry > remainingDividendTens) {
-                registerDivisionMistake(
-                    `T'has passat! ${qTry} × ${tDiv} + ${mc} = ${tensProdPlusCarry}, que és més gran que ${remainingDividendTens}. Esborra el ${qTry} i prova un número més petit.`
-                );
-                clearCurrentDivisionStepAttempt();
-                st.phase = 'quotient';
-                st.activeField = `q_${st.currentStepIdx}`;
-                renderCurrentDivisionOp();
-                return;
-            }
-
-            const expectedTensRem = remainingDividendTens - tensProdPlusCarry;
-            if (hasTensCol && Number(tStr) !== expectedTensRem) {
-                registerDivisionMistake(`Revisa el residu de les desenes: de ${tensProdPlusCarry} fins a ${remainingDividendTens} van ${expectedTensRem}.`);
-                st.remValues[`${r}_${step.endCol - 1}`] = '';
-                st.phase = 'rem_tens';
-                st.activeField = `rem_${r}_${step.endCol - 1}`;
-                renderCurrentDivisionOp();
-                return;
-            }
-
-            const totalRem = expectedTensRem * 10 + expectedUnitsRem;
-            if (totalRem >= op.divisor) {
-                registerDivisionMistake(
-                    `T'has quedat curt! El residu (${totalRem}) és més gran o igual que el divisor (${op.divisor}). Prova un quocient més gran!`
-                );
-                clearCurrentDivisionStepAttempt();
-                st.phase = 'quotient';
-                st.activeField = `q_${st.currentStepIdx}`;
-                renderCurrentDivisionOp();
-                return;
-            }
-
-            if (step.hasNextDigit) {
-                const bdKey = `${r}_${step.nextCol}`;
-                st.broughtDownValues[bdKey] = '';
-                st.phase = 'bring_down';
-                st.activeField = `bd_${bdKey}`;
-                renderCurrentDivisionOp();
+            if (activeDivision.values[f] !== '') {
+                activeDivision.values[f] = '';
             } else {
-                handleDivisionOperationSolved();
+                const idx = activeDivision.fieldOrder.indexOf(f);
+                if (idx > 0) {
+                    const prev = activeDivision.fieldOrder[idx - 1];
+                    activeDivision.activeField = prev;
+                    activeDivision.values[prev] = '';
+                }
             }
+            renderCurrentDivisionOp();
         }
 
         function showDivisionSticker(isCorrect, onDone) {
@@ -2291,74 +1759,142 @@
                 overlay.classList.add('hidden');
                 overlay.classList.remove('feedback-sticker-anim');
                 if (onDone) onDone();
-            }, 900);
+            }, 850);
         }
 
-        function handleDivisionOperationSolved() {
+        function handleDivisionCheck() {
             if (activeDivision.isLocked) return;
-            activeDivision.isLocked = true;
-            activeDivision.correctCount++;
+            const op = activeDivision.operations[activeDivision.currentIndex];
+            if (!op) return;
 
-            const dot = document.getElementById(`div-dot-${activeDivision.currentIndex}`);
-            if (dot) {
-                dot.classList.remove('bg-white', 'bg-rose-400', 'ring-2', 'ring-pink-500');
-                dot.classList.add('bg-emerald-400');
+            for (const f of activeDivision.fieldOrder) {
+                if ((activeDivision.values[f] ?? '') === '') {
+                    activeDivision.activeField = f;
+                    renderCurrentDivisionOp();
+                    document.getElementById('arale-speech').textContent = "Omple tota la divisió (quocient i residu) abans de comprovar!";
+                    return;
+                }
             }
 
-            document.getElementById('arale-speech').textContent = "N'cha! Divisió perfecta, Ona!";
-
-            showDivisionSticker(true, () => {
-                activeDivision.currentIndex++;
-                if (activeDivision.currentIndex >= activeDivision.operations.length) {
-                    finishDivisionCompleted();
-                } else {
-                    const nextOp = activeDivision.operations[activeDivision.currentIndex];
-                    setupDivisionOperationState(nextOp);
-                    activeDivision.isLocked = false;
-                    renderCurrentDivisionOp();
+            let isAllCorrect = true;
+            op.steps.forEach((st, idx) => {
+                if (activeDivision.values[`q_${idx}`] !== String(st.q)) isAllCorrect = false;
+                if (op.isTwoDigitDivisor && st.borrowTens > 0) {
+                    if (activeDivision.values[`m_${idx}`] !== String(st.borrowTens)) isAllCorrect = false;
+                }
+                const remStr = String(st.rem);
+                for (let c = 0; c < remStr.length; c++) {
+                    if (activeDivision.values[`r_${idx}_${c}`] !== remStr[c]) isAllCorrect = false;
+                }
+                if (st.hasBringDown) {
+                    if (activeDivision.values[`b_${idx}`] !== String(st.broughtDigit)) isAllCorrect = false;
                 }
             });
-        }
 
-        function finishDivisionTooManyCaques() {
             activeDivision.isLocked = true;
-            const container = document.getElementById('chapter-dynamic-content');
-            const speech = document.getElementById('arale-speech');
-            document.getElementById('btn-complete-chapter').classList.add('hidden');
-            speech.textContent = "S'han acumulat 3 caques en aquest nivell! Has de tornar a començar.";
+            const dotIdx = activeDivision.onBatchItemDone ? activeMixedQuiz.currentIndex : activeDivision.currentIndex;
+            const dot = document.getElementById(`div-dot-${dotIdx}`);
 
-            container.innerHTML = `
-                <div class="bg-rose-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
-                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
-                        <div class="flex justify-center mb-3">
-                            <img src="caca.png" alt="3 caques" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
-                        </div>
-                        <span class="inline-block bg-rose-500 text-white border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 rotate-1">
-                            3 CAQUES ACUMULADES!
-                        </span>
-                        <p class="text-slate-900 font-bold text-lg mb-4">
-                            Has fet 3 caques en aquest nivell. Cal tornar a començar el nivell!
-                        </p>
-                        <button id="btn-div-restart" type="button" class="comic-btn w-full py-3 px-5 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
-                            TORNAR A COMENÇAR EL NIVELL!
-                        </button>
-                    </div>
-                </div>
-            `;
-            document.getElementById('btn-div-restart').addEventListener('click', () => {
-                initPrimaryDivisionGame(activeDivision.config);
-            });
+            if (isAllCorrect) {
+                activeDivision.correctCount++;
+                if (dot) {
+                    dot.classList.remove('bg-white', 'ring-2', 'ring-pink-500');
+                    dot.classList.add('bg-emerald-400');
+                }
+                document.getElementById('arale-speech').textContent = "N'cha! Divisió clavada, Ona!";
+
+                showDivisionSticker(true, () => {
+                    if (activeDivision.onBatchItemDone) {
+                        activeDivision.onBatchItemDone({ ok: true, levelErrors: activeDivision.levelErrors });
+                        return;
+                    }
+                    activeDivision.currentIndex++;
+                    if (activeDivision.currentIndex >= activeDivision.operations.length) {
+                        finishDivisionLevel('completed');
+                    } else {
+                        const nextOp = activeDivision.operations[activeDivision.currentIndex];
+                        const fObj = buildDivisionFieldList(nextOp);
+                        activeDivision.selectedTake = nextOp.initialTake;
+                        activeDivision.fieldOrder = fObj.order;
+                        activeDivision.values = fObj.values;
+                        activeDivision.activeField = fObj.order[0] || '';
+                        activeDivision.isLocked = false;
+                        renderCurrentDivisionOp();
+                    }
+                });
+            } else {
+                activeDivision.levelErrors++;
+                userProgress.caques += 1;
+                updateCaquesUI();
+                saveProgressToSupabase(`ERRADA_CACA_CAP_${selectedPlayChapter}`);
+
+                const card = document.getElementById('div-card');
+                if (card) {
+                    card.classList.remove('comic-shake');
+                    void card.offsetWidth;
+                    card.classList.add('comic-shake');
+                }
+
+                const quot = Math.floor(op.dividend / op.divisor);
+                document.getElementById('arale-speech').textContent = `Caca! ${op.dividend} ÷ ${op.divisor} donava quocient ${quot} i residu ${op.finalRemainder}. Prova'n una altra!`;
+
+                showDivisionSticker(false, () => {
+                    if (activeDivision.levelErrors >= 3) {
+                        if (activeDivision.onBatchItemDone) {
+                            activeDivision.onBatchItemDone({ ok: false, levelErrors: activeDivision.levelErrors });
+                        } else {
+                            finishDivisionLevel('too_many_caques');
+                        }
+                        return;
+                    }
+                    const repl = createRandomDivisionOp(activeDivision.config, `${op.dividend}/${op.divisor}`);
+                    activeDivision.operations[activeDivision.currentIndex] = repl;
+                    const fObj = buildDivisionFieldList(repl);
+                    activeDivision.selectedTake = repl.initialTake;
+                    activeDivision.fieldOrder = fObj.order;
+                    activeDivision.values = fObj.values;
+                    activeDivision.activeField = fObj.order[0] || '';
+                    activeDivision.isLocked = false;
+                    renderCurrentDivisionOp();
+                });
+            }
         }
 
-        function finishDivisionCompleted() {
+        function finishDivisionLevel(reason) {
             const container = document.getElementById('chapter-dynamic-content');
             const speech = document.getElementById('arale-speech');
             const actionsBar = document.getElementById('chapter-actions-bar');
             document.getElementById('btn-complete-chapter').classList.add('hidden');
+
+            if (reason === 'too_many_caques') {
+                if (actionsBar) actionsBar.classList.remove('hidden');
+                speech.textContent = "S'han acumulat 3 caques en aquest nivell! Has de tornar a començar.";
+                container.innerHTML = `
+                    <div class="bg-rose-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
+                        <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
+                            <div class="flex justify-center mb-3">
+                                <img src="caca.png" alt="3 caques" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
+                            </div>
+                            <span class="inline-block bg-rose-500 text-white border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 rotate-1">
+                                3 CAQUES ACUMULADES!
+                            </span>
+                            <p class="text-slate-900 font-bold text-lg mb-4">
+                                Has fet 3 caques en aquest nivell. Cal tornar a començar el nivell!
+                            </p>
+                            <button id="btn-div-restart" type="button" class="comic-btn w-full py-3 px-5 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
+                                TORNAR A COMENÇAR EL NIVELL!
+                            </button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('btn-div-restart').addEventListener('click', () => {
+                    initPrimaryDivisionGame(activeDivision.config);
+                });
+                return;
+            }
+
             if (actionsBar) actionsBar.classList.add('hidden');
-
-            speech.textContent = `Has resolt les ${activeDivision.config.totalOps} divisions amb menys de 3 caques! Ja tens la peça del manga!`;
-
+            speech.textContent = `Excel·lent, Ona! Has resolt les ${activeDivision.config.totalOps} divisions amb menys de 3 caques!`;
             container.innerHTML = `
                 <div class="bg-emerald-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
                     <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
@@ -2396,7 +1932,714 @@
         }
 
         // ==========================================
+        // 3F. OPERACIONS COMBINADES EN ARBRE (CAP. 13 I CAP. 17)
+        // ==========================================
+        function createCombinedOpItem(levelType, excludeExpr = null) {
+            const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+            let item = null;
+            let guard = 0;
+
+            while (guard < 50) {
+                guard++;
+                if (levelType === 13) {
+                    const isSum = Math.random() < 0.5;
+                    const a = isSum ? rand(2, 9) : rand(6, 12);
+                    const b = isSum ? rand(2, 9) : rand(1, a - 1);
+                    const c = rand(2, 8);
+                    const pVal = isSum ? a + b : a - b;
+                    const finalVal = pVal * c;
+                    const sign = isSum ? '+' : '−';
+                    const multLeft = Math.random() < 0.5;
+
+                    if (multLeft) {
+                        const expr = `${c} × (${a} ${sign} ${b})`;
+                        item = {
+                            expr,
+                            rows: [
+                                [
+                                    { kind: 'text', text: `${c}` },
+                                    { kind: 'op', text: '×' },
+                                    { kind: 'input', id: 's1' }
+                                ],
+                                [
+                                    { kind: 'input', id: 's2' }
+                                ]
+                            ],
+                            fieldOrder: ['s1', 's2'],
+                            answers: { s1: pVal, s2: finalVal }
+                        };
+                    } else {
+                        const expr = `(${a} ${sign} ${b}) × ${c}`;
+                        item = {
+                            expr,
+                            rows: [
+                                [
+                                    { kind: 'input', id: 's1' },
+                                    { kind: 'op', text: '×' },
+                                    { kind: 'text', text: `${c}` }
+                                ],
+                                [
+                                    { kind: 'input', id: 's2' }
+                                ]
+                            ],
+                            fieldOrder: ['s1', 's2'],
+                            answers: { s1: pVal, s2: finalVal }
+                        };
+                    }
+                } else {
+                    const variant = rand(1, 3);
+                    if (variant === 1) {
+                        const a = rand(10, 22);
+                        const b = rand(2, 6);
+                        const c = rand(2, 6);
+                        const prod = b * c;
+                        const finalVal = a + prod;
+                        item = {
+                            expr: `${a} + ${b} × ${c}`,
+                            rows: [
+                                [
+                                    { kind: 'text', text: `${a}` },
+                                    { kind: 'op', text: '+' },
+                                    { kind: 'input', id: 's1' }
+                                ],
+                                [
+                                    { kind: 'input', id: 's2' }
+                                ]
+                            ],
+                            fieldOrder: ['s1', 's2'],
+                            answers: { s1: prod, s2: finalVal }
+                        };
+                    } else if (variant === 2) {
+                        const b = rand(2, 6);
+                        const c = rand(2, 6);
+                        const prod = b * c;
+                        const a = prod + rand(2, 12);
+                        const finalVal = a - prod;
+                        item = {
+                            expr: `${a} − ${b} × ${c}`,
+                            rows: [
+                                [
+                                    { kind: 'text', text: `${a}` },
+                                    { kind: 'op', text: '−' },
+                                    { kind: 'input', id: 's1' }
+                                ],
+                                [
+                                    { kind: 'input', id: 's2' }
+                                ]
+                            ],
+                            fieldOrder: ['s1', 's2'],
+                            answers: { s1: prod, s2: finalVal }
+                        };
+                    } else {
+                        const a = rand(2, 7);
+                        const b = rand(2, 7);
+                        const c = rand(2, 5);
+                        const d = rand(1, 9);
+                        const pVal = a + b;
+                        const mVal = pVal * c;
+                        const finalVal = mVal + d;
+                        item = {
+                            expr: `(${a} + ${b}) × ${c} + ${d}`,
+                            rows: [
+                                [
+                                    { kind: 'input', id: 's1' },
+                                    { kind: 'op', text: '×' },
+                                    { kind: 'text', text: `${c}` },
+                                    { kind: 'op', text: '+' },
+                                    { kind: 'text', text: `${d}` }
+                                ],
+                                [
+                                    { kind: 'input', id: 's2' },
+                                    { kind: 'op', text: '+' },
+                                    { kind: 'text', text: `${d}` }
+                                ],
+                                [
+                                    { kind: 'input', id: 's3' }
+                                ]
+                            ],
+                            fieldOrder: ['s1', 's2', 's3'],
+                            answers: { s1: pVal, s2: mVal, s3: finalVal }
+                        };
+                    }
+                }
+                if (item.expr !== excludeExpr) break;
+            }
+            return item;
+        }
+
+        function initCombinedOperationsGame(levelType, batchOptions = null) {
+            stopQuizTimer();
+            const totalOps = 5;
+            const operations = batchOptions
+                ? [batchOptions.op]
+                : Array.from({ length: totalOps }, () => createCombinedOpItem(levelType));
+
+            const firstOp = operations[0];
+            const initVals = {};
+            firstOp.fieldOrder.forEach(id => { initVals[id] = ''; });
+
+            activeCombinedOps = {
+                levelType,
+                totalOps: batchOptions ? batchOptions.totalItems : totalOps,
+                operations,
+                currentIndex: 0,
+                fieldOrder: firstOp.fieldOrder,
+                values: initVals,
+                activeField: firstOp.fieldOrder[0] || '',
+                correctCount: batchOptions ? batchOptions.correctCount : 0,
+                levelErrors: batchOptions ? batchOptions.levelErrors : 0,
+                isLocked: false,
+                onBatchItemDone: batchOptions ? batchOptions.onDone : null
+            };
+
+            const totalHeader = batchOptions ? batchOptions.totalItems : totalOps;
+            const currentHeader = batchOptions ? (batchOptions.itemIndex + 1) : 1;
+
+            const container = document.getElementById('chapter-dynamic-content');
+            container.innerHTML = `
+                <div class="bg-amber-50 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-4 sm:p-5 relative overflow-hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 bg-white border-3 border-slate-900 px-3 py-2 shadow-[3px_3px_0px_#0f172a]">
+                        <span class="bg-pink-500 text-white font-comic-title text-xs sm:text-base px-2.5 py-0.5 border-2 border-slate-900">
+                            OPERACIONS COMBINADES EN ARBRE
+                        </span>
+                        <span id="comb-progress-label" class="font-math-digits text-lg sm:text-xl text-slate-900">
+                            ${currentHeader} / ${totalHeader}
+                        </span>
+                    </div>
+
+                    <div class="grid gap-1.5 mb-4" style="grid-template-columns: repeat(${totalHeader}, minmax(0, 1fr));">
+                        ${Array.from({ length: totalHeader }, (_, i) => {
+                            let bg = 'bg-white';
+                            if (batchOptions && i < batchOptions.itemIndex) bg = 'bg-emerald-400';
+                            return `<div id="comb-dot-${i}" class="h-3 border-2 border-slate-900 ${bg} transition-colors"></div>`;
+                        }).join('')}
+                    </div>
+
+                    <div id="comb-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-4 sm:p-6 mb-4 relative flex flex-col items-center">
+                        <div id="comb-tree-workspace" class="flex flex-col items-center gap-3 w-full"></div>
+
+                        <div id="comb-feedback-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center z-30">
+                            <div class="bg-white/95 border-3 border-slate-900 shadow-[4px_4px_0px_#0f172a] rounded-2xl p-2 flex flex-col items-center">
+                                <img id="comb-feedback-img" src="ncha.png" alt="Resultat" class="w-16 h-16 sm:w-20 sm:h-20 object-contain">
+                                <span id="comb-feedback-label" class="font-comic-title text-base sm:text-lg mt-0.5 text-slate-900"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="max-w-sm mx-auto">
+                        <div class="grid grid-cols-5 gap-2 mb-2.5">
+                            ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(num => `
+                                <button 
+                                    type="button" 
+                                    data-comb-digit="${num}"
+                                    class="comic-btn bg-white hover:bg-yellow-200 active:bg-yellow-300 text-slate-900 font-math-digits text-2xl sm:text-3xl py-2.5 cursor-pointer"
+                                >
+                                    ${num}
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button 
+                                id="btn-comb-clear" 
+                                type="button" 
+                                class="comic-btn bg-rose-200 hover:bg-rose-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2.5 cursor-pointer"
+                            >
+                                &lt;- ESBORRAR
+                            </button>
+                            <button 
+                                id="btn-comb-check" 
+                                type="button" 
+                                class="comic-btn bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-comic-title text-xl sm:text-2xl py-2.5 cursor-pointer"
+                            >
+                                COMPROVAR!
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            container.querySelectorAll('button[data-comb-digit]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    handleCombinedDigit(btn.dataset.combDigit);
+                });
+            });
+
+            document.getElementById('btn-comb-clear').addEventListener('click', handleCombinedBackspace);
+            document.getElementById('btn-comb-check').addEventListener('click', handleCombinedCheck);
+
+            renderCurrentCombinedTree();
+        }
+
+        function renderCurrentCombinedTree() {
+            const op = activeCombinedOps.operations[activeCombinedOps.currentIndex];
+            if (!op) return;
+
+            if (!activeCombinedOps.onBatchItemDone) {
+                document.getElementById('comb-progress-label').textContent = `${activeCombinedOps.currentIndex + 1} / ${activeCombinedOps.totalOps}`;
+                for (let i = 0; i < activeCombinedOps.totalOps; i++) {
+                    const dot = document.getElementById(`comb-dot-${i}`);
+                    if (!dot) continue;
+                    if (i === activeCombinedOps.currentIndex) {
+                        dot.classList.add('ring-2', 'ring-pink-500');
+                    } else {
+                        dot.classList.remove('ring-2', 'ring-pink-500');
+                    }
+                }
+            }
+
+            const treeBox = document.getElementById('comb-tree-workspace');
+            let html = `
+                <div class="bg-yellow-100 border-3 border-slate-900 px-5 py-2.5 rounded-2xl font-math-digits text-2xl sm:text-3xl text-slate-900 shadow-[3px_3px_0px_#0f172a]">
+                    ${op.expr}
+                </div>
+            `;
+
+            op.rows.forEach((rowTokens, rIdx) => {
+                const isLastRow = rIdx === op.rows.length - 1;
+                html += `<div class="text-slate-400 font-bold text-lg leading-none">↓</div>`;
+                html += `<div class="flex items-center justify-center gap-2 sm:gap-3 flex-wrap">`;
+                rowTokens.forEach(tok => {
+                    if (tok.kind === 'text') {
+                        html += `<span class="font-math-digits text-2xl sm:text-3xl text-slate-900 px-1">${tok.text}</span>`;
+                    } else if (tok.kind === 'op') {
+                        html += `<span class="font-math-digits text-2xl sm:text-3xl text-pink-600 px-1">${tok.text}</span>`;
+                    } else if (tok.kind === 'input') {
+                        const val = activeCombinedOps.values[tok.id] ?? '';
+                        const isAct = activeCombinedOps.activeField === tok.id;
+                        const styleClass = isAct
+                            ? 'bg-yellow-200 border-4 border-pink-600 text-pink-700 scale-105'
+                            : (isLastRow ? 'bg-emerald-50 border-3 border-emerald-700 text-emerald-900' : 'bg-sky-50 border-3 border-slate-900 text-slate-900');
+                        html += `
+                            <button
+                                type="button"
+                                data-comb-field="${tok.id}"
+                                class="min-w-[66px] sm:min-w-[78px] h-12 sm:h-14 px-3 rounded-xl font-math-digits text-2xl sm:text-3xl flex items-center justify-center cursor-pointer ${styleClass}"
+                            >
+                                ${val || '?'}
+                            </button>
+                        `;
+                    }
+                });
+                html += `</div>`;
+            });
+
+            treeBox.innerHTML = html;
+
+            treeBox.querySelectorAll('button[data-comb-field]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (activeCombinedOps.isLocked) return;
+                    activeCombinedOps.activeField = btn.dataset.combField;
+                    renderCurrentCombinedTree();
+                });
+            });
+        }
+
+        function handleCombinedDigit(digit) {
+            if (activeCombinedOps.isLocked) return;
+            const f = activeCombinedOps.activeField;
+            if (!f) return;
+            const cur = activeCombinedOps.values[f] ?? '';
+            if (cur.length >= 3) return;
+            activeCombinedOps.values[f] = cur === '0' ? String(digit) : cur + String(digit);
+            renderCurrentCombinedTree();
+        }
+
+        function handleCombinedBackspace() {
+            if (activeCombinedOps.isLocked) return;
+            const f = activeCombinedOps.activeField;
+            if (!f) return;
+            const cur = activeCombinedOps.values[f] ?? '';
+            if (cur.length > 0) {
+                activeCombinedOps.values[f] = cur.slice(0, -1);
+            } else {
+                const idx = activeCombinedOps.fieldOrder.indexOf(f);
+                if (idx > 0) {
+                    const prev = activeCombinedOps.fieldOrder[idx - 1];
+                    activeCombinedOps.activeField = prev;
+                    activeCombinedOps.values[prev] = (activeCombinedOps.values[prev] || '').slice(0, -1);
+                }
+            }
+            renderCurrentCombinedTree();
+        }
+
+        function showCombinedSticker(isCorrect, onDone) {
+            const overlay = document.getElementById('comb-feedback-overlay');
+            const img = document.getElementById('comb-feedback-img');
+            const label = document.getElementById('comb-feedback-label');
+
+            img.src = isCorrect ? 'ncha.png' : 'caca.png';
+            label.textContent = isCorrect ? "N'CHA!" : "CACA!";
+            label.className = `font-comic-title text-base sm:text-lg mt-0.5 ${isCorrect ? 'text-emerald-600' : 'text-rose-600'}`;
+
+            overlay.classList.remove('hidden');
+            overlay.classList.remove('feedback-sticker-anim');
+            void overlay.offsetWidth;
+            overlay.classList.add('feedback-sticker-anim');
+
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('feedback-sticker-anim');
+                if (onDone) onDone();
+            }, 850);
+        }
+
+        function handleCombinedCheck() {
+            if (activeCombinedOps.isLocked) return;
+            const op = activeCombinedOps.operations[activeCombinedOps.currentIndex];
+            if (!op) return;
+
+            for (const id of op.fieldOrder) {
+                if ((activeCombinedOps.values[id] ?? '') === '') {
+                    activeCombinedOps.activeField = id;
+                    renderCurrentCombinedTree();
+                    document.getElementById('arale-speech').textContent = "Omple tots els passos de l'arbre abans de comprovar!";
+                    return;
+                }
+            }
+
+            let allOk = true;
+            for (const id of op.fieldOrder) {
+                if (Number(activeCombinedOps.values[id]) !== op.answers[id]) {
+                    allOk = false;
+                    break;
+                }
+            }
+
+            activeCombinedOps.isLocked = true;
+            const dotIdx = activeCombinedOps.onBatchItemDone ? activeMixedQuiz.currentIndex : activeCombinedOps.currentIndex;
+            const dot = document.getElementById(`comb-dot-${dotIdx}`);
+
+            if (allOk) {
+                activeCombinedOps.correctCount++;
+                if (dot) {
+                    dot.classList.remove('bg-white', 'ring-2', 'ring-pink-500');
+                    dot.classList.add('bg-emerald-400');
+                }
+                document.getElementById('arale-speech').textContent = "N'cha! Has seguit l'arbre perfectament!";
+
+                showCombinedSticker(true, () => {
+                    if (activeCombinedOps.onBatchItemDone) {
+                        activeCombinedOps.onBatchItemDone({ ok: true, levelErrors: activeCombinedOps.levelErrors });
+                        return;
+                    }
+                    activeCombinedOps.currentIndex++;
+                    if (activeCombinedOps.currentIndex >= activeCombinedOps.operations.length) {
+                        finishCombinedOpsCompleted();
+                    } else {
+                        const nextOp = activeCombinedOps.operations[activeCombinedOps.currentIndex];
+                        const nextVals = {};
+                        nextOp.fieldOrder.forEach(id => { nextVals[id] = ''; });
+                        activeCombinedOps.fieldOrder = nextOp.fieldOrder;
+                        activeCombinedOps.values = nextVals;
+                        activeCombinedOps.activeField = nextOp.fieldOrder[0] || '';
+                        activeCombinedOps.isLocked = false;
+                        renderCurrentCombinedTree();
+                    }
+                });
+            } else {
+                activeCombinedOps.levelErrors++;
+                userProgress.caques += 1;
+                updateCaquesUI();
+                saveProgressToSupabase(`ERRADA_CACA_CAP_${selectedPlayChapter}`);
+
+                const card = document.getElementById('comb-card');
+                if (card) {
+                    card.classList.remove('comic-shake');
+                    void card.offsetWidth;
+                    card.classList.add('comic-shake');
+                }
+
+                const lastKey = op.fieldOrder[op.fieldOrder.length - 1];
+                document.getElementById('arale-speech').textContent = `Caca! El resultat final de ${op.expr} era ${op.answers[lastKey]}. Prova'n una altra!`;
+
+                showCombinedSticker(false, () => {
+                    if (activeCombinedOps.levelErrors >= 3) {
+                        if (activeCombinedOps.onBatchItemDone) {
+                            activeCombinedOps.onBatchItemDone({ ok: false, levelErrors: activeCombinedOps.levelErrors });
+                        } else {
+                            finishCombinedOpsTooManyCaques();
+                        }
+                        return;
+                    }
+                    const repl = createCombinedOpItem(activeCombinedOps.levelType, op.expr);
+                    activeCombinedOps.operations[activeCombinedOps.currentIndex] = repl;
+                    const nextVals = {};
+                    repl.fieldOrder.forEach(id => { nextVals[id] = ''; });
+                    activeCombinedOps.fieldOrder = repl.fieldOrder;
+                    activeCombinedOps.values = nextVals;
+                    activeCombinedOps.activeField = repl.fieldOrder[0] || '';
+                    activeCombinedOps.isLocked = false;
+                    renderCurrentCombinedTree();
+                });
+            }
+        }
+
+        function finishCombinedOpsTooManyCaques() {
+            const container = document.getElementById('chapter-dynamic-content');
+            const speech = document.getElementById('arale-speech');
+            document.getElementById('btn-complete-chapter').classList.add('hidden');
+            speech.textContent = "S'han acumulat 3 caques en aquest nivell! Has de tornar a començar.";
+
+            container.innerHTML = `
+                <div class="bg-rose-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
+                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
+                        <div class="flex justify-center mb-3">
+                            <img src="caca.png" alt="3 caques" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
+                        </div>
+                        <span class="inline-block bg-rose-500 text-white border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 rotate-1">
+                            3 CAQUES ACUMULADES!
+                        </span>
+                        <p class="text-slate-900 font-bold text-lg mb-4">
+                            Has fet 3 caques en aquest nivell. Cal tornar a començar el nivell!
+                        </p>
+                        <button id="btn-comb-restart" type="button" class="comic-btn w-full py-3 px-5 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
+                            TORNAR A COMENÇAR EL NIVELL!
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.getElementById('btn-comb-restart').addEventListener('click', () => {
+                initCombinedOperationsGame(activeCombinedOps.levelType);
+            });
+        }
+
+        function finishCombinedOpsCompleted() {
+            const container = document.getElementById('chapter-dynamic-content');
+            const speech = document.getElementById('arale-speech');
+            const actionsBar = document.getElementById('chapter-actions-bar');
+            document.getElementById('btn-complete-chapter').classList.add('hidden');
+            if (actionsBar) actionsBar.classList.add('hidden');
+
+            speech.textContent = "Genial, Ona! Has resolt els 5 arbres d'operacions combinades amb menys de 3 caques!";
+            container.innerHTML = `
+                <div class="bg-emerald-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
+                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
+                        <div class="flex justify-center mb-3">
+                            <img src="ncha.png" alt="Superat" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
+                        </div>
+                        <span class="inline-block bg-yellow-300 border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 -rotate-1">
+                            RECOMPTE COMPLETAT!
+                        </span>
+                        <p class="text-slate-900 font-bold text-lg sm:text-xl mb-2">
+                            Encerts (N'cha): <span class="text-emerald-600 font-math-digits">${activeCombinedOps.correctCount} / ${activeCombinedOps.totalOps}</span>
+                        </p>
+                        <p class="text-slate-700 font-bold text-base mb-4">
+                            Caques en aquest nivell: <span class="text-pink-600 font-math-digits">${activeCombinedOps.levelErrors}</span>
+                        </p>
+                        <button id="btn-comb-get-piece" type="button" class="comic-btn w-full py-3.5 px-5 bg-pink-500 hover:bg-pink-400 text-white font-comic-title text-2xl tracking-wider cursor-pointer">
+                            ACONSEGUIR PEÇA DEL MANGA!
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('btn-comb-get-piece').addEventListener('click', () => {
+                const pieceNum = pickMangaPieceForLevel(selectedPlayChapter);
+                if (!userProgress.collectedPieces.includes(pieceNum)) {
+                    userProgress.collectedPieces.push(pieceNum);
+                }
+                if (selectedPlayChapter >= userProgress.currentLevel && userProgress.currentLevel <= TOTAL_CHAPTERS) {
+                    lastAnimatedFromLevel = selectedPlayChapter;
+                    userProgress.currentLevel = selectedPlayChapter + 1;
+                }
+                saveProgressToSupabase(`PECA_${pieceNum}_ACONSEGUIDA`);
+                showTemporaryMangaPieceAndReturnMap(pieceNum);
+            });
+        }
+
+        // ==========================================
+        // 3G. NIVELLS DE MESCLA (CAP. 19 I CAP. 20)
+        // REUTILITZANT EXACTAMENT LA INTERFÍCIE DE CADA NIVELL
+        // ==========================================
+        function initMixedChapterGame(mixLevel) {
+            stopQuizTimer();
+            const tasks = [];
+
+            if (mixLevel === 19) {
+                // 3 multiplicacions com nivell 2 o 5
+                for (let i = 0; i < 3; i++) {
+                    const cfg = VERTICAL_MULT_CONFIGS[Math.random() < 0.5 ? 2 : 5];
+                    tasks.push({ mode: 'vertical_mult', config: cfg, op: createVerticalMultOp(cfg) });
+                }
+                // 3 divisions com nivell 3, 6 o 8
+                const divLevels = [3, 6, 8];
+                for (let i = 0; i < 3; i++) {
+                    const cfg = DIVISION_LEVEL_CONFIGS[divLevels[i]];
+                    tasks.push({ mode: 'primary_division', config: cfg, op: createRandomDivisionOp(cfg) });
+                }
+                // 3 fraccions com nivell 10
+                for (let i = 0; i < 3; i++) {
+                    const fMode = i % 2 === 0 ? 'read' : 'build';
+                    tasks.push({ mode: 'fractions_visual', op: createFractionVisualItem(fMode) });
+                }
+                // 2 operacions combinades com nivell 13
+                for (let i = 0; i < 2; i++) {
+                    tasks.push({ mode: 'combined_ops', levelType: 13, op: createCombinedOpItem(13) });
+                }
+            } else {
+                // Nivell 20:
+                // 3 multiplicacions com nivell 12 o 15
+                for (let i = 0; i < 3; i++) {
+                    const cfg = VERTICAL_MULT_CONFIGS[Math.random() < 0.5 ? 12 : 15];
+                    tasks.push({ mode: 'vertical_mult', config: cfg, op: createVerticalMultOp(cfg) });
+                }
+                // 3 divisions com nivell 11 o 16
+                for (let i = 0; i < 3; i++) {
+                    const cfg = DIVISION_LEVEL_CONFIGS[Math.random() < 0.5 ? 11 : 16];
+                    tasks.push({ mode: 'primary_division', config: cfg, op: createRandomDivisionOp(cfg) });
+                }
+                // 2 operacions combinades com nivell 17
+                for (let i = 0; i < 2; i++) {
+                    tasks.push({ mode: 'combined_ops', levelType: 17, op: createCombinedOpItem(17) });
+                }
+                // 2 comparacions de fraccions com nivell 18
+                for (let i = 0; i < 2; i++) {
+                    tasks.push({ mode: 'fractions_compare', op: createFractionComparePair() });
+                }
+            }
+
+            // Barreja aleatòria de les proves
+            for (let i = tasks.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [tasks[i], tasks[j]] = [tasks[j], tasks[i]];
+            }
+
+            activeMixedQuiz = {
+                chapterNum: mixLevel,
+                tasks,
+                currentIndex: 0,
+                correctCount: 0,
+                levelErrors: 0
+            };
+
+            runCurrentMixedTask();
+        }
+
+        function runCurrentMixedTask() {
+            const idx = activeMixedQuiz.currentIndex;
+            const total = activeMixedQuiz.tasks.length;
+            if (idx >= total) {
+                finishMixedChapterCompleted();
+                return;
+            }
+
+            const task = activeMixedQuiz.tasks[idx];
+            const onTaskDone = (res) => {
+                activeMixedQuiz.levelErrors = res.levelErrors;
+                if (!res.ok || activeMixedQuiz.levelErrors >= 3) {
+                    finishMixedChapterTooManyCaques();
+                    return;
+                }
+                activeMixedQuiz.correctCount++;
+                activeMixedQuiz.currentIndex++;
+                runCurrentMixedTask();
+            };
+
+            const batchOpts = {
+                op: task.op,
+                itemIndex: idx,
+                totalItems: total,
+                correctCount: activeMixedQuiz.correctCount,
+                levelErrors: activeMixedQuiz.levelErrors,
+                onDone: onTaskDone
+            };
+
+            if (task.mode === 'vertical_mult') {
+                document.getElementById('arale-speech').textContent = task.config.speech;
+                initVerticalMultiplicationGame(task.config, batchOpts);
+            } else if (task.mode === 'primary_division') {
+                document.getElementById('arale-speech').textContent = task.config.speech;
+                initPrimaryDivisionGame(task.config, batchOpts);
+            } else if (task.mode === 'fractions_visual') {
+                document.getElementById('arale-speech').textContent = "Ona! Resol aquesta fracció!";
+                initChapter10FractionsGame(batchOpts);
+            } else if (task.mode === 'combined_ops') {
+                document.getElementById('arale-speech').textContent = "Resol l'operació combinada pas a pas en arbre!";
+                initCombinedOperationsGame(task.levelType, batchOpts);
+            } else if (task.mode === 'fractions_compare') {
+                document.getElementById('arale-speech').textContent = "Compara aquestes dues fraccions i tria > o <!";
+                initChapter18CompareFractionsGame(batchOpts);
+            }
+        }
+
+        function finishMixedChapterTooManyCaques() {
+            const container = document.getElementById('chapter-dynamic-content');
+            const speech = document.getElementById('arale-speech');
+            document.getElementById('btn-complete-chapter').classList.add('hidden');
+            speech.textContent = "S'han acumulat 3 caques en aquest nivell! Has de tornar a començar.";
+
+            container.innerHTML = `
+                <div class="bg-rose-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
+                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
+                        <div class="flex justify-center mb-3">
+                            <img src="caca.png" alt="3 caques" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
+                        </div>
+                        <span class="inline-block bg-rose-500 text-white border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 rotate-1">
+                            3 CAQUES ACUMULADES!
+                        </span>
+                        <p class="text-slate-900 font-bold text-lg mb-4">
+                            Has fet 3 caques en aquest nivell. Cal tornar a començar el nivell!
+                        </p>
+                        <button id="btn-mix-restart" type="button" class="comic-btn w-full py-3 px-5 bg-yellow-300 hover:bg-yellow-200 text-slate-900 font-comic-title text-2xl tracking-wider cursor-pointer">
+                            TORNAR A COMENÇAR EL NIVELL!
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.getElementById('btn-mix-restart').addEventListener('click', () => {
+                initMixedChapterGame(activeMixedQuiz.chapterNum);
+            });
+        }
+
+        function finishMixedChapterCompleted() {
+            const container = document.getElementById('chapter-dynamic-content');
+            const speech = document.getElementById('arale-speech');
+            const actionsBar = document.getElementById('chapter-actions-bar');
+            document.getElementById('btn-complete-chapter').classList.add('hidden');
+            if (actionsBar) actionsBar.classList.add('hidden');
+
+            const total = activeMixedQuiz.tasks.length;
+            speech.textContent = `INCREÏBLE, ONA! Has superat les ${total} proves de mescla amb menys de 3 caques!`;
+            container.innerHTML = `
+                <div class="bg-emerald-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
+                    <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
+                        <div class="flex justify-center mb-3">
+                            <img src="ncha.png" alt="Superat" class="w-20 h-20 object-contain" onerror="this.style.display='none'">
+                        </div>
+                        <span class="inline-block bg-yellow-300 border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-2 -rotate-1">
+                            RECOMPTE COMPLETAT!
+                        </span>
+                        <p class="text-slate-900 font-bold text-lg sm:text-xl mb-2">
+                            Encerts (N'cha): <span class="text-emerald-600 font-math-digits">${activeMixedQuiz.correctCount} / ${total}</span>
+                        </p>
+                        <p class="text-slate-700 font-bold text-base mb-4">
+                            Caques en aquest nivell: <span class="text-pink-600 font-math-digits">${activeMixedQuiz.levelErrors}</span>
+                        </p>
+                        <button id="btn-mix-get-piece" type="button" class="comic-btn w-full py-3.5 px-5 bg-pink-500 hover:bg-pink-400 text-white font-comic-title text-2xl tracking-wider cursor-pointer">
+                            ACONSEGUIR PEÇA DEL MANGA!
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('btn-mix-get-piece').addEventListener('click', () => {
+                const pieceNum = pickMangaPieceForLevel(selectedPlayChapter);
+                if (!userProgress.collectedPieces.includes(pieceNum)) {
+                    userProgress.collectedPieces.push(pieceNum);
+                }
+                if (selectedPlayChapter >= userProgress.currentLevel && userProgress.currentLevel <= TOTAL_CHAPTERS) {
+                    lastAnimatedFromLevel = selectedPlayChapter;
+                    userProgress.currentLevel = selectedPlayChapter + 1;
+                }
+                saveProgressToSupabase(`PECA_${pieceNum}_ACONSEGUIDA`);
+                showTemporaryMangaPieceAndReturnMap(pieceNum);
+            });
+        }
+
+        // ==========================================
         // 3. PECES DEL MANGA (piece1.png .. piece20.png)
+        //    I TAULES DE MULTIPLICAR (CAP. 1, 4, 7, 14)
         // ==========================================
         function pickMangaPieceForLevel(levelNum) {
             if (levelNum === 1) return 1;
@@ -2409,65 +2652,61 @@
             if (remaining.length > 0) {
                 return remaining[Math.floor(Math.random() * remaining.length)];
             }
-            return Math.floor(Math.random() * (TOTAL_CHAPTERS - 1)) + 2;
+            return Math.min(TOTAL_CHAPTERS, Math.max(1, levelNum));
         }
 
         function showTemporaryMangaPieceAndReturnMap(pieceNum) {
-            const existingModal = document.getElementById('manga-piece-reveal-modal');
-            if (existingModal) existingModal.remove();
+            const container = document.getElementById('chapter-dynamic-content');
+            const speech = document.getElementById('arale-speech');
+            const actionsBar = document.getElementById('chapter-actions-bar');
+            if (actionsBar) actionsBar.classList.add('hidden');
 
-            const modal = document.createElement('div');
-            modal.id = 'manga-piece-reveal-modal';
-            modal.className = 'fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4';
-            modal.innerHTML = `
-                <div class="comic-box max-w-sm w-full p-6 text-center bg-yellow-100 manga-panel-enter">
-                    <span class="inline-block bg-pink-500 text-white font-comic-title text-lg px-3 py-0.5 border-2 border-slate-900 -rotate-2 mb-3">
-                        NOVA PEÇA DEL MANGA!
-                    </span>
-                    <div class="bg-white border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-4 mb-3 flex items-center justify-center">
-                        <img
-                            src="piece${pieceNum}.png"
-                            alt="Peça ${pieceNum} del manga"
-                            class="w-48 h-48 sm:w-56 sm:h-56 object-contain"
-                            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
-                        >
-                        <div class="hidden py-8 text-center">
-                            <span class="font-comic-title text-3xl text-pink-600">PEÇA #${pieceNum}</span>
+            speech.textContent = `N'CHA!! Has aconseguit la Peça ${pieceNum} del manga! Tornem al mapa...`;
+
+            container.innerHTML = `
+                <div class="bg-yellow-100 border-4 border-slate-900 shadow-[6px_6px_0px_#0f172a] p-6 text-center manga-screentone-bg manga-panel-enter">
+                    <div class="bg-white border-4 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a] inline-block max-w-xs w-full">
+                        <span class="inline-block bg-pink-500 text-white border-2 border-slate-900 font-comic-title text-xl px-3 py-0.5 mb-3 -rotate-2">
+                            PEÇA ${pieceNum} ACONSEGUIDA!
+                        </span>
+                        <div class="w-48 h-48 sm:w-56 sm:h-56 mx-auto bg-amber-50 border-3 border-slate-900 rounded-xl flex items-center justify-center overflow-hidden p-2 mb-3">
+                            <img
+                                src="piece${pieceNum}.png"
+                                alt="Peça ${pieceNum} del manga"
+                                class="w-full h-full object-contain"
+                                onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+                            >
+                            <div class="hidden font-comic-title text-3xl text-pink-600">
+                                PEÇA #${pieceNum}
+                            </div>
                         </div>
+                        <p class="font-comic-title text-base text-slate-600 tracking-wider">
+                            GUARDANT AL MANGA I TORNANT AL MAPA...
+                        </p>
                     </div>
-                    <p class="font-comic-title text-2xl text-slate-900 tracking-wide">
-                        PEÇA ${pieceNum} / ${TOTAL_CHAPTERS} ACONSEGUIDA!
-                    </p>
-                    <p class="text-xs font-bold text-slate-600 mt-1">Tornant al mapa de la Vila del Pingüí...</p>
                 </div>
             `;
-            document.body.appendChild(modal);
 
             setTimeout(() => {
-                modal.remove();
                 openMapScreen();
             }, 2400);
         }
 
-        // ==========================================
-        // 3A. REPTE DE TAULES DE MULTIPLICAR (CAP. 1, 4, 7, 14)
-        // ==========================================
-        function createWeightedTableQuestion(tableNum, excludeKey = null) {
-            const weightedFactors = [2, 3, 4, 4, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 9, 10, 10];
+        const WEIGHTED_FACTORS = [2, 3, 4, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10];
+
+        function createWeightedTableQuestion(table, excludeKey = null) {
             let factor = 6;
             let mode = 'result';
             let guard = 0;
-
             while (guard < 40) {
                 guard++;
-                factor = weightedFactors[Math.floor(Math.random() * weightedFactors.length)];
-                mode = Math.random() < 0.55 ? 'result' : 'missing_factor';
-                if (`${tableNum}x${factor}_${mode}` !== excludeKey) break;
+                factor = WEIGHTED_FACTORS[Math.floor(Math.random() * WEIGHTED_FACTORS.length)];
+                mode = Math.random() < 0.65 ? 'result' : 'factor';
+                if (`${table}x${factor}_${mode}` !== excludeKey) break;
             }
-
-            const product = tableNum * factor;
+            const product = table * factor;
             return {
-                table: tableNum,
+                table,
                 factor,
                 product,
                 mode,
@@ -2478,18 +2717,18 @@
         function generateTableQuestionsForPair(tables) {
             const list = [];
             const used = new Set();
-            for (const t of tables) {
-                let added = 0;
-                while (added < 5) {
+            tables.forEach(t => {
+                let count = 0;
+                while (count < 5) {
                     const q = createWeightedTableQuestion(t);
-                    const key = `${q.table}x${q.factor}_${q.mode}`;
-                    if (!used.has(key)) {
-                        used.add(key);
+                    const k = `${q.table}x${q.factor}_${q.mode}`;
+                    if (!used.has(k)) {
+                        used.add(k);
                         list.push(q);
-                        added++;
+                        count++;
                     }
                 }
-            }
+            });
             for (let i = list.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [list[i], list[j]] = [list[j], list[i]];
@@ -3020,9 +3259,9 @@
             return { order, values };
         }
 
-        function initVerticalMultiplicationGame(config) {
+        function initVerticalMultiplicationGame(config, batchOptions = null) {
             stopQuizTimer();
-            const operations = generateVerticalMultOps(config);
+            const operations = batchOptions ? [batchOptions.op] : generateVerticalMultOps(config);
             const firstFields = buildVerticalMultFields(operations[0]);
 
             activeVerticalMult = {
@@ -3032,11 +3271,15 @@
                 activeField: firstFields.order[0] || '',
                 fieldOrder: firstFields.order,
                 values: firstFields.values,
-                correctCount: 0,
-                levelErrors: 0,
+                correctCount: batchOptions ? batchOptions.correctCount : 0,
+                levelErrors: batchOptions ? batchOptions.levelErrors : 0,
                 isLocked: false,
-                showingExplanation: false
+                showingExplanation: false,
+                onBatchItemDone: batchOptions ? batchOptions.onDone : null
             };
+
+            const totalHeader = batchOptions ? batchOptions.totalItems : config.totalOps;
+            const currentHeader = batchOptions ? (batchOptions.itemIndex + 1) : 1;
 
             const container = document.getElementById('chapter-dynamic-content');
             container.innerHTML = `
@@ -3046,14 +3289,16 @@
                             ${config.label}
                         </span>
                         <span id="vmult-progress-label" class="font-math-digits text-lg sm:text-xl text-slate-900">
-                            1 / ${config.totalOps}
+                            ${currentHeader} / ${totalHeader}
                         </span>
                     </div>
 
-                    <div class="grid grid-cols-5 gap-2 mb-4">
-                        ${Array.from({ length: config.totalOps }, (_, i) => `
-                            <div id="vmult-dot-${i}" class="h-3 border-2 border-slate-900 bg-white transition-colors"></div>
-                        `).join('')}
+                    <div class="grid gap-1.5 mb-4" style="grid-template-columns: repeat(${totalHeader}, minmax(0, 1fr));">
+                        ${Array.from({ length: totalHeader }, (_, i) => {
+                            let bg = 'bg-white';
+                            if (batchOptions && i < batchOptions.itemIndex) bg = 'bg-emerald-400';
+                            return `<div id="vmult-dot-${i}" class="h-3 border-2 border-slate-900 ${bg} transition-colors"></div>`;
+                        }).join('')}
                     </div>
 
                     <div id="vmult-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-4 sm:p-6 mb-4 relative flex flex-col items-center">
@@ -3120,15 +3365,16 @@
             const op = activeVerticalMult.operations[activeVerticalMult.currentIndex];
             if (!op) return;
 
-            document.getElementById('vmult-progress-label').textContent = `${activeVerticalMult.currentIndex + 1} / ${activeVerticalMult.config.totalOps}`;
-
-            for (let i = 0; i < activeVerticalMult.config.totalOps; i++) {
-                const dot = document.getElementById(`vmult-dot-${i}`);
-                if (!dot) continue;
-                if (i === activeVerticalMult.currentIndex) {
-                    dot.classList.add('ring-2', 'ring-pink-500');
-                } else {
-                    dot.classList.remove('ring-2', 'ring-pink-500');
+            if (!activeVerticalMult.onBatchItemDone) {
+                document.getElementById('vmult-progress-label').textContent = `${activeVerticalMult.currentIndex + 1} / ${activeVerticalMult.config.totalOps}`;
+                for (let i = 0; i < activeVerticalMult.config.totalOps; i++) {
+                    const dot = document.getElementById(`vmult-dot-${i}`);
+                    if (!dot) continue;
+                    if (i === activeVerticalMult.currentIndex) {
+                        dot.classList.add('ring-2', 'ring-pink-500');
+                    } else {
+                        dot.classList.remove('ring-2', 'ring-pink-500');
+                    }
                 }
             }
 
@@ -3423,7 +3669,8 @@
             }
 
             activeVerticalMult.isLocked = true;
-            const dot = document.getElementById(`vmult-dot-${activeVerticalMult.currentIndex}`);
+            const dotIdx = activeVerticalMult.onBatchItemDone ? activeMixedQuiz.currentIndex : activeVerticalMult.currentIndex;
+            const dot = document.getElementById(`vmult-dot-${dotIdx}`);
 
             if (isAllCorrect) {
                 activeVerticalMult.correctCount++;
@@ -3434,6 +3681,10 @@
                 document.getElementById('arale-speech').textContent = "N'cha! Multiplicació perfecta, Ona!";
 
                 showVerticalMultSticker(true, () => {
+                    if (activeVerticalMult.onBatchItemDone) {
+                        activeVerticalMult.onBatchItemDone({ ok: true, levelErrors: activeVerticalMult.levelErrors });
+                        return;
+                    }
                     activeVerticalMult.currentIndex++;
                     if (activeVerticalMult.currentIndex >= activeVerticalMult.operations.length) {
                         finishVerticalMultLevel('completed');
@@ -3462,7 +3713,11 @@
 
                 showVerticalMultSticker(false, () => {
                     if (activeVerticalMult.levelErrors >= 3) {
-                        finishVerticalMultLevel('too_many_caques');
+                        if (activeVerticalMult.onBatchItemDone) {
+                            activeVerticalMult.onBatchItemDone({ ok: false, levelErrors: activeVerticalMult.levelErrors });
+                        } else {
+                            finishVerticalMultLevel('too_many_caques');
+                        }
                         return;
                     }
 
@@ -3533,7 +3788,7 @@
             }
 
             if (actionsBar) actionsBar.classList.add('hidden');
-            speech.textContent = `Has resolt les ${activeVerticalMult.config.totalOps} multiplicacions amb menys de 3 caques! Ja tens la peça del manga!`;
+            speech.textContent = `Genial, Ona! Has completat les ${activeVerticalMult.config.totalOps} multiplicacions amb menys de 3 caques!`;
             container.innerHTML = `
                 <div class="bg-emerald-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
                     <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
@@ -3571,10 +3826,11 @@
         }
 
         // ==========================================
-        // 3C. CAPÍTOL 10: CERCLES I RECTANGLES AMB FRACCIONS
+        // 3C. FRACCIONS VISUALS (CAPÍTOL 10)
         // ==========================================
+        const FRACTION_DENOMINATORS = [2, 3, 4, 5, 6, 8, 10];
+
         function createFractionVisualItem(mode, excludeKey = null) {
-            const possibleDens = [2, 3, 4, 5, 6, 8];
             let shape = 'circle';
             let den = 4;
             let num = 1;
@@ -3583,29 +3839,28 @@
             while (guard < 40) {
                 guard++;
                 shape = Math.random() < 0.5 ? 'circle' : 'rect';
-                den = possibleDens[Math.floor(Math.random() * possibleDens.length)];
+                den = FRACTION_DENOMINATORS[Math.floor(Math.random() * FRACTION_DENOMINATORS.length)];
                 num = Math.floor(Math.random() * (den - 1)) + 1;
                 if (`${mode}_${shape}_${num}/${den}` !== excludeKey) break;
             }
-
             return { mode, shape, num, den };
         }
 
         function generateChapter10Questions() {
             const list = [];
             const used = new Set();
-            for (const mode of ['read', 'build']) {
+            ['read', 'build'].forEach(mode => {
                 let count = 0;
                 while (count < 5) {
-                    const q = createFractionVisualItem(mode);
-                    const key = `${q.mode}_${q.shape}_${q.num}/${q.den}`;
-                    if (!used.has(key)) {
-                        used.add(key);
-                        list.push(q);
+                    const item = createFractionVisualItem(mode);
+                    const k = `${item.mode}_${item.shape}_${item.num}/${item.den}`;
+                    if (!used.has(k)) {
+                        used.add(k);
+                        list.push(item);
                         count++;
                     }
                 }
-            }
+            });
             for (let i = list.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [list[i], list[j]] = [list[j], list[i]];
@@ -3683,9 +3938,9 @@
             }
         }
 
-        function initChapter10FractionsGame() {
+        function initChapter10FractionsGame(batchOptions = null) {
             stopQuizTimer();
-            const questions = generateChapter10Questions();
+            const questions = batchOptions ? [batchOptions.op] : generateChapter10Questions();
 
             activeFractionVisual = {
                 questions,
@@ -3695,10 +3950,14 @@
                 inputDen: '',
                 dividedParts: 0,
                 selectedParts: [],
-                correctCount: 0,
-                levelErrors: 0,
-                isLocked: false
+                correctCount: batchOptions ? batchOptions.correctCount : 0,
+                levelErrors: batchOptions ? batchOptions.levelErrors : 0,
+                isLocked: false,
+                onBatchItemDone: batchOptions ? batchOptions.onDone : null
             };
+
+            const totalHeader = batchOptions ? batchOptions.totalItems : 10;
+            const currentHeader = batchOptions ? (batchOptions.itemIndex + 1) : 1;
 
             const container = document.getElementById('chapter-dynamic-content');
             container.innerHTML = `
@@ -3708,14 +3967,16 @@
                             FRACCIONS: LLEGIR I CONSTRUIR
                         </span>
                         <span id="frac10-progress-label" class="font-math-digits text-lg sm:text-xl text-slate-900">
-                            1 / 10
+                            ${currentHeader} / ${totalHeader}
                         </span>
                     </div>
 
-                    <div class="grid grid-cols-10 gap-1.5 mb-4">
-                        ${Array.from({ length: 10 }, (_, i) => `
-                            <div id="frac10-dot-${i}" class="h-3 border-2 border-slate-900 bg-white transition-colors"></div>
-                        `).join('')}
+                    <div class="grid gap-1.5 mb-4" style="grid-template-columns: repeat(${totalHeader}, minmax(0, 1fr));">
+                        ${Array.from({ length: totalHeader }, (_, i) => {
+                            let bg = 'bg-white';
+                            if (batchOptions && i < batchOptions.itemIndex) bg = 'bg-emerald-400';
+                            return `<div id="frac10-dot-${i}" class="h-3 border-2 border-slate-900 ${bg} transition-colors"></div>`;
+                        }).join('')}
                     </div>
 
                     <div id="frac10-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-4 sm:p-5 mb-4 relative">
@@ -3778,15 +4039,16 @@
             const q = activeFractionVisual.questions[activeFractionVisual.currentIndex];
             if (!q) return;
 
-            document.getElementById('frac10-progress-label').textContent = `${activeFractionVisual.currentIndex + 1} / 10`;
-
-            for (let i = 0; i < 10; i++) {
-                const dot = document.getElementById(`frac10-dot-${i}`);
-                if (!dot) continue;
-                if (i === activeFractionVisual.currentIndex) {
-                    dot.classList.add('ring-2', 'ring-pink-500');
-                } else {
-                    dot.classList.remove('ring-2', 'ring-pink-500');
+            if (!activeFractionVisual.onBatchItemDone) {
+                document.getElementById('frac10-progress-label').textContent = `${activeFractionVisual.currentIndex + 1} / 10`;
+                for (let i = 0; i < 10; i++) {
+                    const dot = document.getElementById(`frac10-dot-${i}`);
+                    if (!dot) continue;
+                    if (i === activeFractionVisual.currentIndex) {
+                        dot.classList.add('ring-2', 'ring-pink-500');
+                    } else {
+                        dot.classList.remove('ring-2', 'ring-pink-500');
+                    }
                 }
             }
 
@@ -3964,7 +4226,8 @@
             }
 
             activeFractionVisual.isLocked = true;
-            const dot = document.getElementById(`frac10-dot-${activeFractionVisual.currentIndex}`);
+            const dotIdx = activeFractionVisual.onBatchItemDone ? activeMixedQuiz.currentIndex : activeFractionVisual.currentIndex;
+            const dot = document.getElementById(`frac10-dot-${dotIdx}`);
 
             if (isCorrect) {
                 activeFractionVisual.correctCount++;
@@ -3975,6 +4238,10 @@
                 document.getElementById('arale-speech').textContent = "N'cha! Fracció perfecta, Ona!";
 
                 showFrac10Sticker(true, () => {
+                    if (activeFractionVisual.onBatchItemDone) {
+                        activeFractionVisual.onBatchItemDone({ ok: true, levelErrors: activeFractionVisual.levelErrors });
+                        return;
+                    }
                     activeFractionVisual.currentIndex++;
                     activeFractionVisual.activeField = 'num';
                     activeFractionVisual.inputNum = '';
@@ -4006,7 +4273,11 @@
 
                 showFrac10Sticker(false, () => {
                     if (activeFractionVisual.levelErrors >= 3) {
-                        finishFrac10Level('too_many_caques');
+                        if (activeFractionVisual.onBatchItemDone) {
+                            activeFractionVisual.onBatchItemDone({ ok: false, levelErrors: activeFractionVisual.levelErrors });
+                        } else {
+                            finishFrac10Level('too_many_caques');
+                        }
                         return;
                     }
                     const oldKey = `${q.mode}_${q.shape}_${q.num}/${q.den}`;
@@ -4056,7 +4327,7 @@
             }
 
             if (actionsBar) actionsBar.classList.add('hidden');
-            speech.textContent = "Genial, Ona! Has completat les 10 activitats de fraccions amb menys de 3 caques!";
+            speech.textContent = "Molt bé, Ona! Has resolt les 10 fraccions amb menys de 3 caques. Recull la peça del manga!";
             container.innerHTML = `
                 <div class="bg-emerald-100 border-4 border-slate-900 shadow-[5px_5px_0px_#0f172a] p-6 text-center manga-screentone-bg">
                     <div class="bg-white border-3 border-slate-900 p-5 shadow-[4px_4px_0px_#0f172a]">
@@ -4094,10 +4365,10 @@
         }
 
         // ==========================================
-        // 3D. CAPÍTOL 18: COMPARAR FRACCIONS (> O <)
+        // 3D. COMPARAR FRACCIONS (CAPÍTOL 18)
         // ==========================================
         function createFractionComparePair(excludeKey = null) {
-            const dens = [2, 3, 4, 5, 6, 7, 8, 9, 10];
+            const dens = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12];
             let n1 = 1, d1 = 4, n2 = 3, d2 = 4;
             let guard = 0;
 
@@ -4108,15 +4379,16 @@
                     d1 = dens[Math.floor(Math.random() * dens.length)];
                     d2 = d1;
                     n1 = Math.floor(Math.random() * (d1 - 1)) + 1;
-                    n2 = Math.floor(Math.random() * (d1 - 1)) + 1;
-                    if (n1 === n2) continue;
+                    n2 = Math.floor(Math.random() * (d2 - 1)) + 1;
                 } else {
-                    n1 = Math.floor(Math.random() * 6) + 1;
-                    n2 = n1;
-                    d1 = dens[Math.floor(Math.random() * dens.length)];
-                    d2 = dens[Math.floor(Math.random() * dens.length)];
-                    if (d1 === d2 || d1 <= n1 || d2 <= n2) continue;
+                    const num = Math.floor(Math.random() * 6) + 1;
+                    n1 = num;
+                    n2 = num;
+                    const validDens = dens.filter(d => d > num);
+                    d1 = validDens[Math.floor(Math.random() * validDens.length)];
+                    d2 = validDens[Math.floor(Math.random() * validDens.length)];
                 }
+                if (n1 === n2 && d1 === d2) continue;
                 const key = `${n1}/${d1}_vs_${n2}/${d2}`;
                 if (key !== excludeKey) break;
             }
@@ -4124,7 +4396,10 @@
             const v1 = n1 / d1;
             const v2 = n2 / d2;
             return {
-                n1, d1, n2, d2,
+                n1,
+                d1,
+                n2,
+                d2,
                 answer: v1 > v2 ? '>' : '<'
             };
         }
@@ -4134,26 +4409,30 @@
             const used = new Set();
             while (list.length < 10) {
                 const pair = createFractionComparePair();
-                const key = `${pair.n1}/${pair.d1}_vs_${pair.n2}/${pair.d2}`;
-                if (!used.has(key)) {
-                    used.add(key);
+                const k = `${pair.n1}/${pair.d1}_vs_${pair.n2}/${pair.d2}`;
+                if (!used.has(k)) {
+                    used.add(k);
                     list.push(pair);
                 }
             }
             return list;
         }
 
-        function initChapter18CompareFractionsGame() {
+        function initChapter18CompareFractionsGame(batchOptions = null) {
             stopQuizTimer();
-            const questions = generateChapter18Pairs();
+            const questions = batchOptions ? [batchOptions.op] : generateChapter18Pairs();
 
             activeFractionCompare = {
                 questions,
                 currentIndex: 0,
-                correctCount: 0,
-                levelErrors: 0,
-                isLocked: false
+                correctCount: batchOptions ? batchOptions.correctCount : 0,
+                levelErrors: batchOptions ? batchOptions.levelErrors : 0,
+                isLocked: false,
+                onBatchItemDone: batchOptions ? batchOptions.onDone : null
             };
+
+            const totalHeader = batchOptions ? batchOptions.totalItems : 10;
+            const currentHeader = batchOptions ? (batchOptions.itemIndex + 1) : 1;
 
             const container = document.getElementById('chapter-dynamic-content');
             container.innerHTML = `
@@ -4163,14 +4442,16 @@
                             COMPARAR FRACCIONS (&gt; O &lt;)
                         </span>
                         <span id="frac18-progress-label" class="font-math-digits text-lg sm:text-xl text-slate-900">
-                            1 / 10
+                            ${currentHeader} / ${totalHeader}
                         </span>
                     </div>
 
-                    <div class="grid grid-cols-10 gap-1.5 mb-4">
-                        ${Array.from({ length: 10 }, (_, i) => `
-                            <div id="frac18-dot-${i}" class="h-3 border-2 border-slate-900 bg-white transition-colors"></div>
-                        `).join('')}
+                    <div class="grid gap-1.5 mb-4" style="grid-template-columns: repeat(${totalHeader}, minmax(0, 1fr));">
+                        ${Array.from({ length: totalHeader }, (_, i) => {
+                            let bg = 'bg-white';
+                            if (batchOptions && i < batchOptions.itemIndex) bg = 'bg-emerald-400';
+                            return `<div id="frac18-dot-${i}" class="h-3 border-2 border-slate-900 ${bg} transition-colors"></div>`;
+                        }).join('')}
                     </div>
 
                     <div id="frac18-card" class="bg-white border-4 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-6 mb-4 relative">
@@ -4209,15 +4490,16 @@
             const q = activeFractionCompare.questions[activeFractionCompare.currentIndex];
             if (!q) return;
 
-            document.getElementById('frac18-progress-label').textContent = `${activeFractionCompare.currentIndex + 1} / 10`;
-
-            for (let i = 0; i < 10; i++) {
-                const dot = document.getElementById(`frac18-dot-${i}`);
-                if (!dot) continue;
-                if (i === activeFractionCompare.currentIndex) {
-                    dot.classList.add('ring-2', 'ring-pink-500');
-                } else {
-                    dot.classList.remove('ring-2', 'ring-pink-500');
+            if (!activeFractionCompare.onBatchItemDone) {
+                document.getElementById('frac18-progress-label').textContent = `${activeFractionCompare.currentIndex + 1} / 10`;
+                for (let i = 0; i < 10; i++) {
+                    const dot = document.getElementById(`frac18-dot-${i}`);
+                    if (!dot) continue;
+                    if (i === activeFractionCompare.currentIndex) {
+                        dot.classList.add('ring-2', 'ring-pink-500');
+                    } else {
+                        dot.classList.remove('ring-2', 'ring-pink-500');
+                    }
                 }
             }
 
@@ -4267,7 +4549,8 @@
 
             const q = activeFractionCompare.questions[activeFractionCompare.currentIndex];
             const isCorrect = sign === q.answer;
-            const dot = document.getElementById(`frac18-dot-${activeFractionCompare.currentIndex}`);
+            const dotIdx = activeFractionCompare.onBatchItemDone ? activeMixedQuiz.currentIndex : activeFractionCompare.currentIndex;
+            const dot = document.getElementById(`frac18-dot-${dotIdx}`);
 
             if (isCorrect) {
                 activeFractionCompare.correctCount++;
@@ -4278,6 +4561,10 @@
                 document.getElementById('arale-speech').textContent = `N'cha! ${q.n1}/${q.d1} ${q.answer} ${q.n2}/${q.d2} és correcte!`;
 
                 showFrac18Sticker(true, () => {
+                    if (activeFractionCompare.onBatchItemDone) {
+                        activeFractionCompare.onBatchItemDone({ ok: true, levelErrors: activeFractionCompare.levelErrors });
+                        return;
+                    }
                     activeFractionCompare.currentIndex++;
                     activeFractionCompare.isLocked = false;
                     if (activeFractionCompare.currentIndex >= activeFractionCompare.questions.length) {
@@ -4303,7 +4590,11 @@
 
                 showFrac18Sticker(false, () => {
                     if (activeFractionCompare.levelErrors >= 3) {
-                        finishFrac18Level('too_many_caques');
+                        if (activeFractionCompare.onBatchItemDone) {
+                            activeFractionCompare.onBatchItemDone({ ok: false, levelErrors: activeFractionCompare.levelErrors });
+                        } else {
+                            finishFrac18Level('too_many_caques');
+                        }
                         return;
                     }
                     const oldKey = `${q.n1}/${q.d1}_vs_${q.n2}/${q.d2}`;
@@ -4392,7 +4683,14 @@
             const currentChapterData = CHAPTERS_DATA[selectedPlayChapter - 1];
             if (!currentChapterData) return;
 
-            if (currentChapterData.status === 'math_tables') {
+            let activeMode = currentChapterData.status;
+            if (activeMode === 'mixed_exam') {
+                const curTask = activeMixedQuiz.tasks[activeMixedQuiz.currentIndex];
+                if (!curTask) return;
+                activeMode = curTask.mode;
+            }
+
+            if (activeMode === 'math_tables') {
                 if (e.key >= '0' && e.key <= '9') {
                     handleNumpadDigit(e.key);
                 } else if (e.key === 'Backspace' || e.key === 'Delete') {
@@ -4401,7 +4699,7 @@
                     e.preventDefault();
                     handleQuizCheckAnswer();
                 }
-            } else if (currentChapterData.status === 'vertical_mult') {
+            } else if (activeMode === 'vertical_mult') {
                 if (e.key >= '0' && e.key <= '9') {
                     handleVerticalMultDigit(e.key);
                 } else if (e.key === 'Backspace' || e.key === 'Delete') {
@@ -4410,7 +4708,7 @@
                     e.preventDefault();
                     handleVerticalMultCheck();
                 }
-            } else if (currentChapterData.status === 'primary_division') {
+            } else if (activeMode === 'primary_division') {
                 if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
                 if (e.key >= '0' && e.key <= '9') {
                     handleDivisionDigit(e.key);
@@ -4420,7 +4718,7 @@
                     e.preventDefault();
                     handleDivisionCheck();
                 }
-            } else if (currentChapterData.status === 'fractions_visual') {
+            } else if (activeMode === 'fractions_visual') {
                 if (e.key >= '0' && e.key <= '9') {
                     handleFrac10Digit(e.key);
                 } else if (e.key === 'Backspace' || e.key === 'Delete') {
@@ -4428,6 +4726,15 @@
                 } else if (e.key === 'Enter') {
                     e.preventDefault();
                     handleFrac10Check();
+                }
+            } else if (activeMode === 'combined_ops') {
+                if (e.key >= '0' && e.key <= '9') {
+                    handleCombinedDigit(e.key);
+                } else if (e.key === 'Backspace' || e.key === 'Delete') {
+                    handleCombinedBackspace();
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleCombinedCheck();
                 }
             }
         });
@@ -4477,6 +4784,12 @@
             } else if (data.status === 'fractions_compare') {
                 btnComplete.classList.add('hidden');
                 initChapter18CompareFractionsGame();
+            } else if (data.status === 'combined_ops') {
+                btnComplete.classList.add('hidden');
+                initCombinedOperationsGame(data.levelType);
+            } else if (data.status === 'mixed_exam') {
+                btnComplete.classList.add('hidden');
+                initMixedChapterGame(data.mixLevel);
             } else {
                 container.innerHTML = `
                     <div class="bg-slate-50 border-4 border-dashed border-slate-900 p-8 sm:p-10 text-center min-h-[180px] flex flex-col items-center justify-center">
